@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160" fill="none">
+  <defs>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#1A3AE8"/>
+      <stop offset="35%"  stop-color="#3B6AF5"/>
+      <stop offset="65%"  stop-color="#8A50F0"/>
+      <stop offset="100%" stop-color="#C040E8"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%"   stop-color="#1228CC"/>
+      <stop offset="100%" stop-color="#5030D0"/>
+    </linearGradient>
+    <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#6070F8"/>
+      <stop offset="100%" stop-color="#A060F0"/>
+    </linearGradient>
+    <linearGradient id="g4" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"   stop-color="#9040E8"/>
+      <stop offset="100%" stop-color="#C840F0"/>
+    </linearGradient>
+    <linearGradient id="g5" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"   stop-color="#7B80FF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#4050E0"/>
+    </linearGradient>
+    <linearGradient id="g6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#B060F8"/>
+      <stop offset="100%" stop-color="#8030D0"/>
+    </linearGradient>
+    <linearGradient id="gBottom" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%"   stop-color="#0A18AA"/>
+      <stop offset="50%"  stop-color="#2030C8"/>
+      <stop offset="100%" stop-color="#6020C0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- top crown facets -->
+  <!-- left large top facet -->
+  <polygon points="40,72 100,20 100,72" fill="url(#g2)" opacity="0.95"/>
+  <!-- center top facet (bright highlight) -->
+  <polygon points="100,20 160,72 100,72" fill="url(#g5)" opacity="0.95"/>
+  <!-- far left top -->
+  <polygon points="10,72 40,72 100,20 68,52" fill="url(#g2)" opacity="0.85"/>
+  <!-- far right top -->
+  <polygon points="190,72 160,72 100,20 132,52" fill="url(#g4)" opacity="0.85"/>
+
+  <!-- top table (center flat) -->
+  <polygon points="68,52 100,20 132,52 100,38" fill="url(#g3)" opacity="0.8"/>
+
+  <!-- pavilion (lower half) -->
+  <!-- left lower main -->
+  <polygon points="10,72 40,72 100,148" fill="url(#g1)" opacity="0.9"/>
+  <!-- center-left lower -->
+  <polygon points="40,72 100,72 100,148" fill="url(#g2)" opacity="0.92"/>
+  <!-- center-right lower -->
+  <polygon points="100,72 160,72 100,148" fill="url(#g6)" opacity="0.92"/>
+  <!-- right lower main -->
+  <polygon points="160,72 190,72 100,148" fill="url(#g4)" opacity="0.9"/>
+
+  <!-- girdle (thin horizontal band) -->
+  <polygon points="10,72 190,72 190,78 10,78" fill="url(#gBottom)" opacity="0.5"/>
+
+  <!-- reflection on pavilion bottom -->
+  <polygon points="40,72 100,148 68,110" fill="white" opacity="0.06"/>
+  <polygon points="160,72 100,148 132,110" fill="white" opacity="0.04"/>
+
+  <!-- edge highlight lines -->
+  <line x1="100" y1="20" x2="40" y2="72"  stroke="rgba(180,200,255,0.3)" stroke-width="0.8"/>
+  <line x1="100" y1="20" x2="160" y2="72" stroke="rgba(180,200,255,0.3)" stroke-width="0.8"/>
+  <line x1="100" y1="20" x2="100" y2="72" stroke="rgba(200,220,255,0.4)" stroke-width="0.8"/>
+  <line x1="10"  y1="72" x2="100" y2="148" stroke="rgba(100,120,220,0.25)" stroke-width="0.8"/>
+  <line x1="190" y1="72" x2="100" y2="148" stroke="rgba(180,100,240,0.25)" stroke-width="0.8"/>
+  <line x1="40"  y1="72" x2="100" y2="148" stroke="rgba(120,140,230,0.2)" stroke-width="0.8"/>
+  <line x1="160" y1="72" x2="100" y2="148" stroke="rgba(160,80,240,0.2)"  stroke-width="0.8"/>
+</svg>

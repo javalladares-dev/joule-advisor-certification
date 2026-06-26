@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAP Joule Advisor Certification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    @font-face {
+      font-family: '72';
+      src: url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Regular.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: '72';
+      src: url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-SemiBold.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: '72';
+      src: url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Bold.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: '72';
+      src: url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Black.woff2') format('woff2');
+      font-weight: 900;
+      font-style: normal;
+      font-display: swap;
+    }
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Gem-extracted palette */
+      --gem-blue:     #1A3AE8;
+      --gem-mid:      #4B5EF5;
+      --gem-purple:   #8A50F0;
+      --gem-violet:   #C040E8;
+
+      /* Primary accent — gem blue */
+      --primary:      #1A3AE8;
+      --primary-mid:  #4B5EF5;
+      --primary-glow: rgba(26,58,232,0.18);
+
+      /* Surfaces */
+      --surface:      #F6F7FF;
+      --white:        #FFFFFF;
+      --ink:          #0A0C1E;
+      --ink-2:        #3D3F60;
+      --ink-3:        #8082A8;
+      --border:       rgba(26,58,232,0.10);
+
+      /* Gold kept for levels / closing */
+      --gold:         #E8A000;
+      --gold-light:   #FFD166;
+
+      --display: '72', 'Inter', sans-serif;
+      --body:    '72', 'Inter', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: '72', 'Inter', sans-serif;
+      background: var(--white);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ─────────────────────────────────────── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 48px;
+      height: 60px;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-family: '72', 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.01em;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-gem { width: 54px; height: 20px; object-fit: contain; }
+
+    .nav-links {
+      display: flex;
+      gap: 36px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-2);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover { color: var(--primary); }
+
+    .nav-cta {
+      background: linear-gradient(135deg, var(--gem-blue), var(--gem-purple));
+      color: var(--white) !important;
+      padding: 8px 20px;
+      border-radius: 20px;
+      font-size: 13px !important;
+      font-weight: 600 !important;
+      transition: opacity 0.2s !important;
+    }
+
+    .nav-cta:hover { opacity: 0.85; }
+
+    /* ── HAMBURGER ── */
+    .nav-hamburger {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+      transition: background 0.2s;
+    }
+    .nav-hamburger:hover { background: var(--surface); }
+    .nav-hamburger span {
+      display: block;
+      width: 22px;
+      height: 2px;
+      background: var(--ink);
+      border-radius: 2px;
+      transition: transform 0.25s, opacity 0.25s;
+    }
+    .nav-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .nav-hamburger.open span:nth-child(2) { opacity: 0; }
+    .nav-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    /* ── HERO ─────────────────────────────────────── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 80px 24px 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 55% at 50% -5%,  rgba(26,58,232,0.09)  0%, transparent 65%),
+        radial-gradient(ellipse 45% 40% at 80% 55%,  rgba(138,80,240,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 35% 35% at 15% 70%,  rgba(75,94,245,0.04)  0%, transparent 55%);
+      pointer-events: none;
+    }
+
+    /* big gem logo */
+    .hero-gem-wrap {
+      width: min(657px, 90vw);
+      height: auto;
+      aspect-ratio: 657 / 245;
+      margin-bottom: -40px;
+      filter: drop-shadow(0 8px 40px rgba(138,80,240,0.35)) drop-shadow(0 2px 10px rgba(26,58,232,0.25));
+      animation: gemFloat 4s ease-in-out infinite;
+    }
+
+    .hero-gem-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    @keyframes modalIn {
+      from { opacity:0; transform:scale(0.94) translateY(12px); }
+      to   { opacity:1; transform:scale(1) translateY(0); }
+    }
+    @keyframes gemFloat {
+      0%, 100% { transform: translateY(0px); }
+      50%       { transform: translateY(-8px); }
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(26,58,232,0.07);
+      border: 1px solid rgba(26,58,232,0.15);
+      border-radius: 20px;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .hero-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.45; transform: scale(0.75); }
+    }
+
+    .hero-title {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: clamp(48px, 8vw, 96px);
+      font-weight: 800;
+      line-height: 1.0;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      max-width: 900px;
+      margin-bottom: 24px;
+    }
+
+    .hero-title em {
+      font-style: normal;
+      background: linear-gradient(135deg, var(--gem-blue) 0%, var(--gem-purple) 60%, var(--gem-violet) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: clamp(16px, 2vw, 20px);
+      font-weight: 400;
+      color: var(--ink-2);
+      max-width: 540px;
+      line-height: 1.65;
+      margin-bottom: 44px;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gem-blue) 0%, var(--gem-purple) 100%);
+      color: var(--white);
+      padding: 15px 32px;
+      border-radius: 50px;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 24px rgba(138,80,240,0.30), 0 1px 4px rgba(26,58,232,0.2);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 36px rgba(138,80,240,0.40), 0 2px 8px rgba(26,58,232,0.25);
+    }
+
+    .btn-ghost {
+      color: var(--ink);
+      padding: 15px 32px;
+      border-radius: 50px;
+      font-size: 15px;
+      font-weight: 500;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.2s;
+    }
+
+    .btn-ghost:hover { color: var(--primary); }
+
+    .hero-stats {
+      display: flex;
+      gap: 64px;
+      margin-top: 72px;
+      padding-top: 44px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat-item { text-align: center; }
+
+    .stat-number {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ── SECTIONS ─────────────────────────────────── */
+    section { padding: 72px 24px; }
+
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    .section-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: clamp(30px, 4vw, 50px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--ink);
+      margin-bottom: 18px;
+    }
+
+    .section-body {
+      font-size: 17px;
+      color: var(--ink-2);
+      line-height: 1.65;
+      max-width: 580px;
+    }
+
+    /* ── PHASES ───────────────────────────────────── */
+    .phases-section { background: var(--surface); }
+
+    .phases-header { text-align: center; margin-bottom: 40px; }
+    .phases-header .section-body { margin: 0 auto; }
+
+    .phases-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .phase-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 34px 30px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.22s, box-shadow 0.22s;
+    }
+
+    .phase-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 48px rgba(26,58,232,0.08);
+    }
+
+    .phase-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: 20px 20px 0 0;
+      background: var(--card-bar);
+    }
+
+    /* bar gradients per card */
+    .phase-card:nth-child(1) { --card-bar: linear-gradient(90deg, #1A3AE8, #4B5EF5); --icon-bg: rgba(26,58,232,0.08); --icon-fg: #1A3AE8; }
+    .phase-card:nth-child(2) { --card-bar: linear-gradient(90deg, #4B5EF5, #8A50F0); --icon-bg: rgba(75,94,245,0.08); --icon-fg: #4B5EF5; }
+    .phase-card:nth-child(3) { --card-bar: linear-gradient(90deg, #8A50F0, #C040E8); --icon-bg: rgba(138,80,240,0.08); --icon-fg: #8A50F0; }
+    .phase-card:nth-child(4) { --card-bar: linear-gradient(90deg, #1A3AE8, #8A50F0); --icon-bg: rgba(26,58,232,0.08); --icon-fg: #1A3AE8; }
+    .phase-card:nth-child(5) { --card-bar: linear-gradient(90deg, #4B5EF5, #C040E8); --icon-bg: rgba(75,94,245,0.08); --icon-fg: #4B5EF5; }
+    .phase-card:nth-child(6) { --card-bar: linear-gradient(90deg, #C040E8, #8A50F0); --icon-bg: rgba(192,64,232,0.08); --icon-fg: #C040E8; }
+
+    .phase-index {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 18px;
+    }
+
+    .phase-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--icon-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      color: var(--icon-fg);
+    }
+
+    .phase-icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+    .phase-name {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .phase-desc {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      margin-bottom: 18px;
+    }
+
+    .phase-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .phase-courses {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .phase-course-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 4px;
+    }
+
+    .phase-course {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.4;
+    }
+
+    .phase-course-id {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: monospace;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--icon-bg);
+      color: var(--icon-fg);
+      flex-shrink: 0;
+    }
+
+    .phase-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: var(--icon-bg);
+      color: var(--icon-fg);
+      letter-spacing: 0.02em;
+    }
+
+    /* ── DELIVERABLES ─────────────────────────────── */
+    .deliverables-section { background: var(--white); }
+
+    .deliverables-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-top: 36px;
+    }
+
+    .deliverable-card {
+      border-radius: 24px;
+      padding: 46px 42px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-dark {
+      background: linear-gradient(145deg, #0D1560 0%, #1A1080 50%, #2D0A5A 100%);
+      border: 1px solid rgba(138,80,240,0.2);
+    }
+
+    .card-light {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .deliverable-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 20px;
+      margin-bottom: 26px;
+    }
+
+    .card-dark .deliverable-badge { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.75); }
+    .card-light .deliverable-badge { background: rgba(26,58,232,0.08); color: var(--primary); }
+
+    .deliverable-number {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 80px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      margin-bottom: 18px;
+    }
+
+    .card-dark .deliverable-number  { color: rgba(255,255,255,0.08); }
+    .card-light .deliverable-number { background: linear-gradient(135deg, var(--gem-blue), var(--gem-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; opacity: 0.15; }
+
+    .deliverable-title {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    .card-dark .deliverable-title  { color: var(--white); }
+    .card-light .deliverable-title { color: var(--ink); }
+
+    .deliverable-desc {
+      font-size: 15px;
+      line-height: 1.65;
+      margin-bottom: 26px;
+    }
+
+    .card-dark .deliverable-desc  { color: rgba(255,255,255,0.62); }
+    .card-light .deliverable-desc { color: var(--ink-2); }
+
+    .deliverable-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+    .deliverable-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+    }
+
+    .card-dark  .deliverable-list li { color: rgba(255,255,255,0.72); }
+    .card-light .deliverable-list li { color: var(--ink-2); }
+
+    .check-icon { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; }
+
+    .card-dark  .check-icon { color: var(--gold-light); }
+    .card-light .check-icon { color: var(--primary); }
+
+    /* ── SCORING ──────────────────────────────────── */
+    .scoring-section {
+      background: linear-gradient(160deg, #07093A 0%, #0D0B4A 40%, #1A0A38 100%);
+      color: var(--white);
+    }
+
+    .scoring-section .section-eyebrow { color: var(--gold); }
+    .scoring-section .section-title   { color: var(--white); }
+    .scoring-section .section-body    { color: rgba(255,255,255,0.58); }
+
+    .scoring-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: center;
+      margin-bottom: 40px;
+    }
+
+    .scoring-bars { display: flex; flex-direction: column; gap: 13px; }
+
+    .score-row { display: flex; flex-direction: column; gap: 5px; }
+
+    .score-row-meta { display: flex; justify-content: space-between; align-items: center; }
+
+    .score-label { font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.72); }
+
+    .score-pct {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .score-track { height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--gem-blue), var(--gem-purple));
+      transition: width 1s cubic-bezier(.4,0,.2,1);
+    }
+
+    .score-fill.gold { background: linear-gradient(90deg, var(--gold), var(--gold-light)); }
+
+    /* ── LEVELS ───────────────────────────────────── */
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 40px;
+    }
+
+    .level-card { border-radius: 20px; padding: 34px 30px; }
+
+    .level-bronze { background: rgba(184,115,51,0.12); border: 1px solid rgba(184,115,51,0.22); }
+    .level-silver { background: rgba(160,160,190,0.12); border: 1px solid rgba(160,160,190,0.22); }
+    .level-gold   { background: rgba(232,160,0,0.12);  border: 1px solid rgba(232,160,0,0.28); }
+
+    .level-medal  { font-size: 34px; margin-bottom: 14px; display: block; }
+
+    .level-name {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 4px;
+    }
+
+    .level-range {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 12px;
+    }
+
+    .level-bronze .level-range { color: #CD7F32; }
+    .level-silver .level-range { color: #C8C8D8; }
+    .level-gold   .level-range { color: var(--gold); }
+
+    .level-desc { font-size: 14px; color: rgba(255,255,255,0.52); line-height: 1.6; }
+
+    /* ── TIMELINE ─────────────────────────────────── */
+    .structure-section { background: var(--surface); }
+
+    .structure-timeline { margin-top: 40px; position: relative; }
+
+    .structure-timeline::before {
+      content: '';
+      position: absolute;
+      left: 27px; top: 0; bottom: 0;
+      width: 1px;
+      background: linear-gradient(to bottom, var(--gem-blue), var(--gem-purple));
+      opacity: 0.18;
+    }
+
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 26px;
+      margin-bottom: 10px;
+    }
+
+    .timeline-dot {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .timeline-dot-inner {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gem-blue), var(--gem-purple));
+    }
+
+    .timeline-content {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px 30px;
+      margin-bottom: 10px;
+      transition: box-shadow 0.2s;
+    }
+
+    .timeline-content:hover { box-shadow: 0 4px 24px rgba(26,58,232,0.07); }
+
+    .timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .timeline-title {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .timeline-time {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      background: rgba(26,58,232,0.08);
+      padding: 4px 12px;
+      border-radius: 12px;
+    }
+
+    .timeline-desc {
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.65;
+      margin-bottom: 14px;
+    }
+
+    .timeline-points { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .timeline-courses {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .timeline-course-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 3px;
+    }
+
+    .timeline-course {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.4;
+    }
+
+    .timeline-course a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .timeline-course a:hover { text-decoration: underline; }
+
+    .timeline-course-id {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: monospace;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(26,58,232,0.07);
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    /* ── CTA ──────────────────────────────────────── */
+    .cta-section { background: var(--white); text-align: center; }
+
+    .cta-inner {
+      background: linear-gradient(135deg, #0D1560 0%, #1A0E80 40%, #2D0A5A 100%);
+      border-radius: 32px;
+      padding: 96px 48px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* gem watermark behind CTA text */
+    .cta-gem-bg {
+      position: absolute;
+      width: min(500px, 90%);
+      height: auto;
+      opacity: 0.06;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      object-fit: contain;
+    }
+
+    .cta-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.55);
+      margin-bottom: 18px;
+      position: relative;
+    }
+
+    .cta-title {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: clamp(34px, 5vw, 58px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--white);
+      line-height: 1.1;
+      max-width: 660px;
+      margin: 0 auto 22px;
+      position: relative;
+    }
+
+    .cta-sub {
+      font-size: 17px;
+      color: rgba(255,255,255,0.62);
+      max-width: 460px;
+      margin: 0 auto 40px;
+      line-height: 1.6;
+      position: relative;
+    }
+
+    .cta-btn {
+      display: inline-block;
+      background: var(--white);
+      color: var(--gem-blue);
+      padding: 15px 40px;
+      border-radius: 50px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    }
+
+    /* ── FOOTER ───────────────────────────────────── */
+    footer {
+      padding: 40px 48px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .footer-brand {
+      font-family: '72', 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .footer-gem { width: 54px; height: 20px; object-fit: contain; }
+
+    .footer-note { font-size: 13px; color: var(--ink-3); }
+
+    /* ── SCROLL REVEAL ────────────────────────────── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.65s cubic-bezier(.4,0,.2,1), transform 0.65s cubic-bezier(.4,0,.2,1);
+    }
+
+    .reveal.visible { opacity: 1; transform: none; }
+
+    /* ── RESPONSIVE ───────────────────────────────── */
+    @media (max-width: 900px) {
+      nav { padding: 0 22px; }
+      .nav-hamburger { display: flex; }
+      .nav-links {
+        display: none;
+        position: fixed;
+        top: 60px; left: 0; right: 0;
+        background: rgba(255,255,255,0.97);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        flex-direction: column;
+        padding: 16px 24px 24px;
+        gap: 4px;
+        border-bottom: 1px solid var(--border);
+        z-index: 99;
+        box-shadow: 0 8px 32px rgba(10,12,30,0.08);
+      }
+      .nav-links.open { display: flex; flex-direction: column; }
+      .nav-links li { list-style: none; }
+      .nav-links a {
+        display: block;
+        padding: 12px 0;
+        font-size: 15px;
+        border-bottom: 1px solid var(--border);
+        color: var(--ink-2);
+      }
+      .nav-links li:last-child a { border-bottom: none; margin-top: 8px; }
+      .nav-cta {
+        display: block;
+        text-align: center;
+        padding: 12px 20px !important;
+        border-radius: 12px !important;
+      }
+      .phases-grid { grid-template-columns: 1fr 1fr; }
+      .deliverables-row { grid-template-columns: 1fr; }
+      .scoring-header { grid-template-columns: 1fr; gap: 44px; }
+      .levels-grid { grid-template-columns: 1fr; }
+      .hero-stats { gap: 36px; }
+      footer { flex-direction: column; gap: 10px; text-align: center; }
+    }
+
+    @media (max-width: 600px) {
+      .phases-grid { grid-template-columns: 1fr; }
+      .hero-stats { flex-wrap: wrap; justify-content: center; gap: 24px 32px; }
+      .hero-gem-wrap { margin-bottom: -20px; }
+      .cta-inner { padding: 56px 24px; }
+      .deliverable-card { padding: 32px 24px; }
+      .structure-timeline::before { left: 20px; }
+      .timeline-item { grid-template-columns: 40px 1fr; gap: 16px; }
+      .timeline-dot { width: 40px; height: 40px; }
+    }
+
+    @media (max-width: 390px) {
+      nav { padding: 0 16px; }
+      section { padding: 48px 16px; }
+      .hero { padding: 72px 16px 56px; }
+      .hero-stats { gap: 16px 24px; }
+      .stat-number { font-size: 26px; }
+      .phases-grid { gap: 12px; }
+      .phase-card { padding: 24px 20px; }
+      .scoring-section { padding: 56px 16px; }
+      .level-card { padding: 24px 20px; }
+      .timeline-content { padding: 20px 18px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      #cert-modal-overlay > div > div:last-child { grid-template-columns: 1fr; }
+      .hero-gem-wrap { animation: none; }
+      * { animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <img src="Joule-gem.png" class="nav-gem" alt="Joule gem" />
+    Joule Certification Hub
+  </div>
+  <ul class="nav-links" id="nav-links">
+    <li><a href="#phases">Curriculum</a></li>
+    <li><a href="#deliverables">Deliverables</a></li>
+    <li><a href="#scoring">Scoring</a></li>
+    <li><a href="#structure">Presentation</a></li>
+    <li><a href="#" class="nav-cta" id="nav-score-btn">Score Submission</a></li>
+  </ul>
+  <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<!-- CERTIFICATION CHOOSER MODAL -->
+<div id="cert-modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:500; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(4px);">
+  <div style="background:var(--white); border-radius:24px; width:100%; max-width:760px; max-height:90vh; overflow-y:auto; box-shadow:0 32px 80px rgba(0,0,0,0.22); animation:modalIn 0.22s cubic-bezier(0.34,1.56,0.64,1);">
+
+    <!-- Modal header -->
+    <div style="padding:28px 32px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+      <div>
+        <div style="font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--primary); margin-bottom:6px;">Choose Your Path</div>
+        <div style="font-size:22px; font-weight:900; color:var(--ink);">Two Certifications. One Platform.</div>
+      </div>
+      <button id="cert-modal-close" style="background:none; border:none; cursor:pointer; font-size:20px; color:var(--ink-3); padding:6px; border-radius:8px; line-height:1; transition:background 0.15s;" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background='none'">✕</button>
+    </div>
+
+    <!-- Cards -->
+    <div style="padding:24px 32px 32px; display:grid; grid-template-columns:1fr; gap:20px; max-width:420px; margin:0 auto;">
+
+      <!-- Joule Advisor -->
+      <div style="border:1.5px solid var(--border); border-radius:18px; padding:28px; display:flex; flex-direction:column; gap:16px; transition:border-color 0.2s,box-shadow 0.2s;" onmouseover="this.style.borderColor='var(--primary)';this.style.boxShadow='0 6px 24px rgba(26,58,232,0.1)'" onmouseout="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,rgba(26,58,232,0.12),rgba(138,80,240,0.12)); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0;">🎯</div>
+          <div>
+            <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--primary); margin-bottom:2px;">Certification 01</div>
+            <div style="font-size:17px; font-weight:800; color:var(--ink);">Joule Advisor</div>
+          </div>
+        </div>
+        <p style="font-size:13px; color:var(--ink-2); line-height:1.6; margin:0;">Communicate the Autonomous Enterprise vision, position Joule and SAP Business AI, and deliver a compelling customer presentation to any audience.</p>
+        <div style="display:flex; flex-direction:column; gap:7px; flex:1;">
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--primary); font-weight:700;">✓</span> 7-section structured presentation</div>
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--primary); font-weight:700;">✓</span> Audience alignment scoring</div>
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--primary); font-weight:700;">✓</span> Executive communication focus</div>
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--primary); font-weight:700;">✓</span> 20-minute max presentation</div>
+        </div>
+        <a href="scorer.html" style="display:block; text-align:center; padding:11px 20px; background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:white; border-radius:11px; font-size:13px; font-weight:700; text-decoration:none; transition:opacity 0.2s; margin-top:4px;" onmouseover="this.style.opacity='0.88'" onmouseout="this.style.opacity='1'">Score My Submission →</a>
+      </div>
+
+      <!-- AI Agent Builder -->
+      <div style="display:none; border:1.5px solid rgba(232,160,0,0.35); border-radius:18px; padding:28px; flex-direction:column; gap:16px; transition:border-color 0.2s,box-shadow 0.2s;" onmouseover="this.style.borderColor='var(--gold)';this.style.boxShadow='0 6px 24px rgba(232,160,0,0.14)'" onmouseout="this.style.borderColor='rgba(232,160,0,0.35)';this.style.boxShadow='none'">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg,rgba(232,160,0,0.15),rgba(232,160,0,0.08)); display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0;">🤖</div>
+          <div>
+            <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--gold); margin-bottom:2px;">Certification 02</div>
+            <div style="font-size:17px; font-weight:800; color:var(--ink);">AI Agent Builder</div>
+          </div>
+        </div>
+        <p style="font-size:13px; color:var(--ink-2); line-height:1.6; margin:0;">Design, build, and present a working Joule Studio application or AI Agent — demonstrating practical AI solution creation aligned to customer business outcomes.</p>
+        <div style="display:flex; flex-direction:column; gap:7px; flex:1;">
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--gold); font-weight:700;">✓</span> 6-section structured presentation</div>
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--gold); font-weight:700;">✓</span> Live Joule Studio demo required</div>
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--gold); font-weight:700;">✓</span> AI Agent design quality scoring</div>
+          <div style="font-size:12px; color:var(--ink-2); display:flex; gap:7px;"><span style="color:var(--gold); font-weight:700;">✓</span> Auto-fail if no working demo</div>
+        </div>
+        <a href="agent-scorer.html" style="display:block; text-align:center; padding:11px 20px; background:linear-gradient(135deg,var(--gold),#f5a623); color:white; border-radius:11px; font-size:13px; font-weight:700; text-decoration:none; transition:opacity 0.2s; margin-top:4px;" onmouseover="this.style.opacity='0.88'" onmouseout="this.style.opacity='1'">Score My Submission →</a>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-gem-wrap">
+    <img src="Joule-gem.png" width="657" height="245" alt="SAP Joule gem" />
+  </div>
+  <h1 class="hero-title">
+    Become a<br />
+    <em>Joule Advisor.</em>
+  </h1>
+  <p class="hero-sub">
+    Go beyond product knowledge. Learn to sell outcomes, architect solutions, and guide customers toward the Autonomous Enterprise.
+  </p>
+  <div class="hero-actions">
+    <button class="btn-primary" id="hero-score-btn" style="border:none; cursor:pointer; font-family:'72','Inter',sans-serif;">Choose Your Certification</button>
+    <a href="#deliverables" class="btn-ghost">
+      View Deliverables
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 8h10M9 4l4 4-4 4"/>
+      </svg>
+    </a>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-item">
+      <div class="stat-number">20<span style="font-size:20px">min</span></div>
+      <div class="stat-label">Max Presentation</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">80<span style="font-size:20px">%</span></div>
+      <div class="stat-label">Passing Score</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">2</div>
+      <div class="stat-label">Certifications</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-number">8</div>
+      <div class="stat-label">Pre-Learning Modules</div>
+    </div>
+  </div>
+</section>
+
+<!-- PHASES -->
+<section class="phases-section" id="phases">
+  <div class="container">
+    <div class="phases-header reveal">
+      <p class="section-eyebrow">Certification Skills Requirement</p>
+      <h2 class="section-title">Six areas of mastery.</h2>
+      <p class="section-body">The certification doesn't test memorization — it tests your ability to connect SAP's AI portfolio to real customer outcomes and adapt that story to any audience.</p>
+    </div>
+    <div class="phases-grid">
+
+      <div class="phase-card reveal">
+        <div class="phase-index">Skill 01</div>
+        <div class="phase-icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>
+        </div>
+        <div class="phase-name">Knowledge</div>
+        <div class="phase-desc">Demonstrate accurate understanding of SAP's Autonomous Enterprise strategy, Joule, Joule Studio, and their relationship to enterprise business processes.</div>
+        <div class="phase-tags">
+          <span class="phase-tag">Autonomous Enterprise</span>
+          <span class="phase-tag">SAP Business AI</span>
+          <span class="phase-tag">Joule</span>
+        </div>
+      </div>
+
+      <div class="phase-card reveal">
+        <div class="phase-index">Skill 02</div>
+        <div class="phase-icon">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+        </div>
+        <div class="phase-name">Architecture Thinking</div>
+        <div class="phase-desc">Evaluate solution approaches, articulate decision rationale, and explain tradeoffs. Recommend the right SAP AI capabilities for each customer context.</div>
+        <div class="phase-tags">
+          <span class="phase-tag">Decision Quality</span>
+          <span class="phase-tag">Tradeoff Analysis</span>
+          <span class="phase-tag">Build vs. Buy</span>
+        </div>
+      </div>
+
+      <div class="phase-card reveal">
+        <div class="phase-index">Skill 03</div>
+        <div class="phase-icon">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        </div>
+        <div class="phase-name">Scenario-Based Judgment</div>
+        <div class="phase-desc">Read a customer situation, surface the real business challenge, and make a recommendation you can justify — adapting your angle to the right stakeholder.</div>
+        <div class="phase-tags">
+          <span class="phase-tag">Customer Analysis</span>
+          <span class="phase-tag">Recommendation</span>
+          <span class="phase-tag">Justification</span>
+        </div>
+      </div>
+
+      <div class="phase-card reveal">
+        <div class="phase-index">Skill 04</div>
+        <div class="phase-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+        </div>
+        <div class="phase-name">Use Case Application</div>
+        <div class="phase-desc">Translate technical capabilities into language that drives decisions. Identify which use cases create the most value and articulate expected outcomes in business terms.</div>
+        <div class="phase-tags">
+          <span class="phase-tag">Value Realization</span>
+          <span class="phase-tag">Use Cases</span>
+          <span class="phase-tag">Outcomes</span>
+        </div>
+      </div>
+
+      <div class="phase-card reveal">
+        <div class="phase-index">Skill 05</div>
+        <div class="phase-icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+        </div>
+        <div class="phase-name">Business Process Understanding</div>
+        <div class="phase-desc">Map AI capabilities to end-to-end business processes. Spot optimization opportunities and connect SAP's portfolio to real transformation initiatives.</div>
+        <div class="phase-tags">
+          <span class="phase-tag">Process Optimization</span>
+          <span class="phase-tag">E2E Workflows</span>
+          <span class="phase-tag">Transformation</span>
+        </div>
+      </div>
+
+      <div class="phase-card reveal">
+        <div class="phase-index">Skill 06</div>
+        <div class="phase-icon">
+          <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        </div>
+        <div class="phase-name">Executive Communication</div>
+        <div class="phase-desc">Present complex concepts with clarity. Read the room — executive, tactical, or operational — and deliver exactly the right depth of information at the right moment.</div>
+        <div class="phase-tags">
+          <span class="phase-tag">Audience Awareness</span>
+          <span class="phase-tag">Storytelling</span>
+          <span class="phase-tag">Executive Presence</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- DELIVERABLES -->
+<section class="deliverables-section" id="deliverables">
+  <div class="container">
+    <div class="reveal">
+      <p class="section-eyebrow">What You Submit</p>
+      <h2 class="section-title">Two deliverables.<br />One certification.</h2>
+      <p class="section-body">Everything is evaluated by an AI assessor for objective, consistent scoring across all participants.</p>
+    </div>
+    <div class="deliverables-row reveal">
+
+      <div class="deliverable-card card-dark">
+        <div class="deliverable-badge">Deliverable 01</div>
+        <div class="deliverable-number">01</div>
+        <div class="deliverable-title">Executive Summary</div>
+        <div class="deliverable-desc">A tight, one-page PDF or single PowerPoint slide that demonstrates your ability to position SAP's Autonomous Enterprise strategy for a customer audience.</div>
+        <ul class="deliverable-list">
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Business challenge &amp; context</li>
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Autonomous Enterprise overview</li>
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>SAP Business AI, Joule &amp; Joule Studio</li>
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Expected outcomes &amp; next steps</li>
+        </ul>
+      </div>
+
+      <div class="deliverable-card card-light">
+        <div class="deliverable-badge">Deliverable 02</div>
+        <div class="deliverable-number">02</div>
+        <div class="deliverable-title">Recorded Executive Presentation</div>
+        <div class="deliverable-desc">A video recording — up to 20 minutes — presenting as if speaking to a real customer. Screen sharing required; webcam recommended.</div>
+        <ul class="deliverable-list">
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Seven structured sections</li>
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Live Joule Studio demonstration</li>
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Customer scenario analysis</li>
+          <li><svg class="check-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l4 4 8-8"/></svg>Max 20 minutes total</li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- SCORING -->
+<section class="scoring-section" id="scoring">
+  <div class="container">
+    <div class="scoring-header reveal">
+      <div>
+        <p class="section-eyebrow">How You're Evaluated</p>
+        <h2 class="section-title">Outcomes matter more than features.</h2>
+        <p class="section-body">The AI evaluator rewards participants who connect SAP capabilities to measurable business outcomes — not those who recite product functionality.</p>
+      </div>
+      <div class="scoring-bars">
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Knowledge &amp; Content Accuracy</span><span class="score-pct">15%</span></div><div class="score-track"><div class="score-fill" style="width:15%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Autonomous Enterprise Messaging</span><span class="score-pct">15%</span></div><div class="score-track"><div class="score-fill" style="width:15%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">SAP Business AI Positioning</span><span class="score-pct">10%</span></div><div class="score-track"><div class="score-fill" style="width:10%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Joule Positioning</span><span class="score-pct">10%</span></div><div class="score-track"><div class="score-fill" style="width:10%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Joule Studio Positioning</span><span class="score-pct">10%</span></div><div class="score-track"><div class="score-fill" style="width:10%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Architecture Decisions &amp; Tradeoffs</span><span class="score-pct">10%</span></div><div class="score-track"><div class="score-fill" style="width:10%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Customer Scenario Judgment</span><span class="score-pct">10%</span></div><div class="score-track"><div class="score-fill" style="width:10%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Customer Outcome Focus</span><span class="score-pct">10%</span></div><div class="score-track"><div class="score-fill gold" style="width:10%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Audience Alignment</span><span class="score-pct">5%</span></div><div class="score-track"><div class="score-fill" style="width:5%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Executive Communication Skills</span><span class="score-pct">3%</span></div><div class="score-track"><div class="score-fill" style="width:3%"></div></div></div>
+        <div class="score-row"><div class="score-row-meta"><span class="score-label">Executive Summary Quality</span><span class="score-pct">2%</span></div><div class="score-track"><div class="score-fill" style="width:2%"></div></div></div>
+      </div>
+    </div>
+
+    <div class="levels-grid reveal">
+      <div class="level-card level-bronze">
+        <span class="level-medal">🥉</span>
+        <div class="level-name">Bronze Advisor</div>
+        <div class="level-range">80–89%</div>
+        <div class="level-desc">Demonstrates foundational customer-facing knowledge and communication skills.</div>
+      </div>
+      <div class="level-card level-silver">
+        <span class="level-medal">🥈</span>
+        <div class="level-name">Silver Advisor</div>
+        <div class="level-range">90–94%</div>
+        <div class="level-desc">Demonstrates strong business value positioning, architecture thinking, and audience awareness.</div>
+      </div>
+      <div class="level-card level-gold">
+        <span class="level-medal">🥇</span>
+        <div class="level-name">Gold Advisor</div>
+        <div class="level-range">95%+</div>
+        <div class="level-desc">Demonstrates executive-level communication, architecture judgment, and outcome-focused storytelling.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRESENTATION STRUCTURE -->
+<section class="structure-section" id="structure">
+  <div class="container">
+    <div class="reveal" style="text-align:center; margin-bottom:40px;">
+      <p class="section-eyebrow">Presentation Guide</p>
+      <h2 class="section-title">20 minutes. Seven sections.</h2>
+      <p class="section-body" style="margin:0 auto;">Each section has optional time target and required focus. Use this as your presentation blueprint.</p>
+    </div>
+    <div class="structure-timeline">
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+        <div class="timeline-content">
+          <div class="timeline-header"><div class="timeline-title">Autonomous Enterprise Vision</div></div>
+          <div class="timeline-desc">Open with the business case — not the technology. What transformation are customers pursuing, and why now?</div>
+          <div class="timeline-points"><span class="timeline-point">Business transformation</span><span class="timeline-point">Process improvement</span><span class="timeline-point">Customer outcomes</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_152189</span> Introducing Autonomous Enterprise</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+        <div class="timeline-content">
+          <div class="timeline-header"><div class="timeline-title">Introducing Joule</div></div>
+          <div class="timeline-desc">Position Joule as the AI copilot that makes every employee more effective — connecting it to productivity, decisions, and experience.</div>
+          <div class="timeline-points"><span class="timeline-point">Employee productivity</span><span class="timeline-point">Decision support</span><span class="timeline-point">User experience</span><span class="timeline-point">Process efficiency</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_151496</span> Introducing Joule</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+        <div class="timeline-content">
+          <div class="timeline-header"><div class="timeline-title">SAP Business AI</div></div>
+          <div class="timeline-desc">Explain what makes SAP Business AI different: trusted data, enterprise execution, and responsible AI — not generic LLM features.</div>
+          <div class="timeline-points"><span class="timeline-point">Trusted business data</span><span class="timeline-point">Enterprise execution</span><span class="timeline-point">Responsible AI</span><span class="timeline-point">Governance</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_166000</span> Positioning SAP Business AI Platform</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+        <div class="timeline-content">
+          <div class="timeline-header"><div class="timeline-title">Joule Studio</div></div>
+          <div class="timeline-desc">Cover when Joule Studio is the right choice — and when it isn't. Include architecture decisions, governance, and time-to-value considerations.</div>
+          <div class="timeline-points"><span class="timeline-point">Architecture decisions</span><span class="timeline-point">Build vs. buy</span><span class="timeline-point">Governance</span><span class="timeline-point">Time-to-value</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_144281</span> Introducing Joule Studio in SAP Build</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_144281</span> Building Your First Joule Studio Application</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+        <div class="timeline-content">
+          <div class="timeline-header"><div class="timeline-title">Customer Scenario Analysis</div></div>
+          <div class="timeline-desc">Pick a real customer scenario. Identify your audience — strategic, tactical, or operational — and tailor your pitch accordingly.</div>
+          <div class="timeline-points"><span class="timeline-point">Audience identification</span><span class="timeline-point">Business challenge</span><span class="timeline-point">SAP approach</span><span class="timeline-point">Tradeoff analysis</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">SER_00013142</span> Creating a Value Mindset</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+        <div class="timeline-content">
+          <div class="timeline-header"><div class="timeline-title">Joule Studio Demonstration</div></div>
+          <div class="timeline-desc">Build and demonstrate a live business application. Show inputs, workflow, logic, and outputs — suggested example is an Employee Travel Request Assistant.</div>
+          <div class="timeline-points"><span class="timeline-point">Live demo</span><span class="timeline-point">Productivity impact</span><span class="timeline-point">Employee experience</span><span class="timeline-point">Decision quality</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_144281</span> Introducing Joule Studio in SAP Build</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-item reveal">
+        <div class="timeline-dot">
+          <div class="timeline-dot-inner" style="background:linear-gradient(135deg,var(--gold),var(--gold-light))"></div>
+        </div>
+        <div class="timeline-content" style="border-color:rgba(232,160,0,0.22); background:rgba(232,160,0,0.025);">
+          <div class="timeline-header">
+            <div class="timeline-title">Executive Closing Summary</div>
+          </div>
+          <div class="timeline-desc">End with conviction: why should this customer care about the Autonomous Enterprise <em>today</em>? Land on strategic value and competitive differentiation.</div>
+          <div class="timeline-points"><span class="timeline-point">Strategic value</span><span class="timeline-point">Competitive differentiation</span><span class="timeline-point">Operational excellence</span></div>
+          <div class="timeline-courses">
+            <div class="timeline-course-label">Suggested Pre-Learning</div>
+            <div class="timeline-course"><span class="timeline-course-id">SER_00013142</span> Creating a Value Mindset</div>
+            <div class="timeline-course"><span class="timeline-course-id">LSC_152189</span> SAP AI Customer Success Stories</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" id="start">
+  <div class="container">
+    <div class="cta-inner reveal">
+      <img src="Joule-gem.png" class="cta-gem-bg" alt="" aria-hidden="true" />
+      <div class="cta-eyebrow">Ready when you are</div>
+      <h2 class="cta-title">Start your path to Gold.</h2>
+      <p class="cta-sub">Complete the seven pre-learning modules, prepare your two deliverables, and present with confidence.</p>
+      <a href="#phases" class="cta-btn">Begin the Curriculum</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-brand">
+    <img src="Joule-gem.png" class="footer-gem" alt="Joule gem" />
+    SAP Joule Advisor Certification
+  </div>
+  <div class="footer-note">AI-assisted assessment · Objective · Scalable · Consistent</div>
+  <a href="admin.html" style="font-size:11px;color:var(--ink-3);text-decoration:none;opacity:0.4;transition:opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.4'">Admin</a>
+</footer>
+
+<script>
+  // ── Hamburger menu ────────────────────────────────────────────────────────
+  const hamburger = document.getElementById('nav-hamburger');
+  const navLinks  = document.getElementById('nav-links');
+
+  hamburger.addEventListener('click', () => {
+    const open = navLinks.classList.toggle('open');
+    hamburger.classList.toggle('open', open);
+  });
+
+  navLinks.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => {
+      navLinks.classList.remove('open');
+      hamburger.classList.remove('open');
+    });
+  });
+
+  // ── Certification chooser modal ───────────────────────────────────────────
+  function openCertModal() {
+    const overlay = document.getElementById('cert-modal-overlay');
+    overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeCertModal() {
+    document.getElementById('cert-modal-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+
+  document.getElementById('hero-score-btn').addEventListener('click', openCertModal);
+  document.getElementById('nav-score-btn').addEventListener('click', e => { e.preventDefault(); openCertModal(); });
+  document.getElementById('cert-modal-close').addEventListener('click', closeCertModal);
+  document.getElementById('cert-modal-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('cert-modal-overlay')) closeCertModal();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCertModal(); });
+
+  // ── Scroll reveal ─────────────────────────────────────────────────────────
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.08, rootMargin: '0px 0px -36px 0px' });
+
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    el.style.transitionDelay = (i % 3) * 75 + 'ms';
+    observer.observe(el);
+  });
+
+  const scoreObs = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.querySelectorAll('.score-fill').forEach(fill => {
+        const w = fill.style.width;
+        fill.style.width = '0%';
+        requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = w; }));
+      });
+      scoreObs.unobserve(entry.target);
+    });
+  }, { threshold: 0.3 });
+
+  const bars = document.querySelector('.scoring-bars');
+  if (bars) scoreObs.observe(bars);
+</script>
+</body>
+</html>
