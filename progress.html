@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Progress Journey · Coach Prez</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    @font-face { font-family:'72'; src:url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+    @font-face { font-family:'72'; src:url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+    @font-face { font-family:'72'; src:url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    :root {
+      --gem-blue:#1A3AE8; --gem-mid:#4B5EF5; --gem-purple:#8A50F0; --gem-violet:#C040E8;
+      --primary:#1A3AE8; --surface:#F6F7FF; --white:#FFFFFF;
+      --ink:#0A0C1E; --ink-2:#3D3F60; --ink-3:#8082A8; --border:rgba(26,58,232,0.10);
+      --gold:#E8A000; --success:#16A34A; --error:#DC2626; --warn:#D97706;
+    }
+    html { scroll-behavior:smooth; }
+    body { font-family:'72','Inter',sans-serif; background:var(--surface); color:var(--ink); -webkit-font-smoothing:antialiased; }
+
+    nav { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:0 48px; height:60px; background:rgba(255,255,255,0.92); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); }
+    .nav-logo { font-weight:700; font-size:15px; color:var(--ink); display:flex; align-items:center; gap:10px; text-decoration:none; }
+    .nav-gem  { width:54px; height:20px; object-fit:contain; }
+    .nav-back { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:500; color:var(--ink-2); text-decoration:none; transition:color 0.2s; }
+    .nav-back:hover { color:var(--primary); }
+    .nav-back svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    main { padding-top:60px; min-height:100vh; }
+
+    /* LOOKUP */
+    .lookup-screen { max-width:520px; margin:80px auto; padding:0 24px; text-align:center; }
+    .lookup-gem { width:120px; height:45px; object-fit:contain; margin-bottom:24px; opacity:0.7; }
+    .lookup-title { font-family:'72','Inter',sans-serif; font-size:28px; font-weight:800; color:var(--ink); margin-bottom:8px; }
+    .lookup-sub   { font-size:14px; color:var(--ink-3); margin-bottom:28px; }
+    .lookup-input { width:100%; padding:13px 18px; border:1px solid var(--border); border-radius:14px; font-size:14px; font-family:'72','Inter',sans-serif; color:var(--ink); background:var(--white); outline:none; text-align:center; transition:border-color 0.2s; margin-bottom:12px; }
+    .lookup-input:focus { border-color:var(--primary); }
+    .btn-lookup { width:100%; padding:13px; border-radius:50px; border:none; cursor:pointer; background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:#fff; font-size:15px; font-weight:600; font-family:'72','Inter',sans-serif; box-shadow:0 4px 20px rgba(138,80,240,0.28); transition:opacity 0.2s; }
+    .btn-lookup:hover { opacity:0.88; }
+    .lookup-error { font-size:13px; color:var(--error); margin-top:10px; }
+
+    /* JOURNEY */
+    .journey { display:none; }
+    .journey.visible { display:block; }
+    .page { max-width:960px; margin:0 auto; padding:36px 24px 80px; }
+
+    /* HERO */
+    .journey-hero { background:linear-gradient(160deg,#07093A,#0D0B4A,#1A0A38); border-radius:24px; padding:36px 40px; margin-bottom:28px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px; position:relative; overflow:hidden; }
+    .journey-hero::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 50% 60% at 30% 0%,rgba(26,58,232,0.15),transparent); pointer-events:none; }
+    .journey-hero-left { position:relative; }
+    .journey-hero-name { font-family:'72','Inter',sans-serif; font-size:clamp(22px,3vw,32px); font-weight:800; color:#fff; margin-bottom:4px; }
+    .journey-hero-sub  { font-size:13px; color:rgba(255,255,255,0.45); }
+    .journey-hero-right { display:flex; gap:24px; position:relative; flex-wrap:wrap; }
+    .hero-stat { text-align:center; }
+    .hero-stat-val   { font-family:'72','Inter',sans-serif; font-size:32px; font-weight:800; color:#fff; letter-spacing:-0.02em; }
+    .hero-stat-label { font-size:11px; color:rgba(255,255,255,0.4); text-transform:uppercase; letter-spacing:0.08em; margin-top:3px; }
+    .hero-level { display:inline-block; font-size:14px; font-weight:700; padding:6px 16px; border-radius:20px; margin-top:10px; }
+    .level-gold   { background:rgba(232,160,0,0.18); color:var(--gold); }
+    .level-silver { background:rgba(160,160,190,0.18); color:#C8C8D8; }
+    .level-bronze { background:rgba(184,115,51,0.18); color:#CD7F32; }
+    .level-below  { background:rgba(220,38,38,0.15); color:#ff6b6b; }
+
+    /* SCORE TREND */
+    .trend-card { background:var(--white); border:1px solid var(--border); border-radius:20px; padding:24px; margin-bottom:24px; }
+    .trend-title { font-family:'72','Inter',sans-serif; font-size:15px; font-weight:700; color:var(--ink); margin-bottom:18px; display:flex; align-items:center; gap:8px; }
+    .trend-chart { position:relative; height:140px; }
+
+    /* CRITERION PROGRESS */
+    .criteria-card { background:var(--white); border:1px solid var(--border); border-radius:20px; padding:24px; margin-bottom:24px; }
+    .criteria-title { font-family:'72','Inter',sans-serif; font-size:15px; font-weight:700; color:var(--ink); margin-bottom:18px; }
+    .criterion-row { display:grid; grid-template-columns:1fr auto 80px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); }
+    .criterion-row:last-child { border-bottom:none; }
+    .cr-name  { font-size:13px; font-weight:500; color:var(--ink); }
+    .cr-delta { font-size:12px; font-weight:700; padding:2px 8px; border-radius:8px; white-space:nowrap; }
+    .cr-delta.up   { background:rgba(22,163,74,0.10); color:var(--success); }
+    .cr-delta.same { background:var(--surface); color:var(--ink-3); }
+    .cr-delta.down { background:rgba(220,38,38,0.10); color:var(--error); }
+    .cr-bar { height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+    .cr-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--gem-blue),var(--gem-purple)); transition:width 1s cubic-bezier(.4,0,.2,1); }
+
+    /* ATTEMPT CARDS */
+    .attempt-timeline { position:relative; padding-left:48px; }
+    .attempt-timeline::before { content:''; position:absolute; left:17px; top:8px; bottom:8px; width:2px; background:linear-gradient(to bottom,var(--gem-blue),var(--gem-purple)); opacity:0.18; }
+    .attempt-card { position:relative; background:var(--white); border:1px solid var(--border); border-radius:18px; padding:24px; margin-bottom:16px; transition:box-shadow 0.2s; }
+    .attempt-card:hover { box-shadow:0 6px 28px rgba(26,58,232,0.07); }
+    .attempt-dot { position:absolute; left:-40px; top:22px; width:18px; height:18px; border-radius:50%; background:var(--white); border:2px solid var(--primary); display:flex; align-items:center; justify-content:center; }
+    .attempt-dot-inner { width:8px; height:8px; border-radius:50%; background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); }
+    .attempt-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+    .attempt-num  { font-size:11px; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:var(--ink-3); }
+    .attempt-date { font-size:12px; color:var(--ink-3); }
+    .attempt-scores { display:flex; gap:16px; flex-wrap:wrap; }
+    .attempt-score-box { text-align:center; padding:10px 16px; background:var(--surface); border-radius:12px; min-width:80px; }
+    .attempt-score-label { font-size:10px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; color:var(--ink-3); margin-bottom:4px; }
+    .attempt-score-val   { font-family:'72','Inter',sans-serif; font-size:22px; font-weight:800; letter-spacing:-0.02em; color:var(--ink); }
+    .attempt-level { display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:10px; }
+    .attempt-feedback { font-size:13px; color:var(--ink-2); line-height:1.6; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+
+    /* EMPTY / LOADING */
+    .empty-state { padding:64px 24px; text-align:center; }
+    .empty-state-icon { font-size:40px; margin-bottom:14px; }
+    .empty-state-title { font-size:18px; font-weight:700; color:var(--ink); margin-bottom:8px; }
+    .empty-state-sub   { font-size:14px; color:var(--ink-3); margin-bottom:20px; }
+
+    @media (max-width:640px) {
+      nav { padding:0 16px; }
+      .journey-hero { flex-direction:column; gap:24px; }
+      .hero-stats-row { flex-wrap:wrap; gap:16px 24px; }
+      .criterion-row { grid-template-columns:1fr auto; }
+      .criterion-row .cr-bar { display:none; }
+      .content { padding:28px 16px 60px; }
+      .panel-card { padding:18px 16px; border-radius:14px; }
+    }
+
+    @media (max-width:480px) {
+      .attempt-chips { flex-wrap:wrap; gap:6px; }
+      .attempt-chip { font-size:11px; padding:4px 10px; }
+      .score-ring { width:90px; height:90px; }
+      .score-big { font-size:24px; }
+      .journey-stats { grid-template-columns:1fr 1fr; gap:10px; }
+    }
+
+    @media (max-width:390px) {
+      .page-header { padding:40px 16px 32px; }
+      .page-title { font-size:20px; }
+      .journey-stats { grid-template-columns:1fr 1fr; }
+      .stat-card { padding:14px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">
+    <img src="Joule-gem.png" class="nav-gem" alt="Joule gem" />
+    Coach Prez
+  </a>
+  <a href="scorer.html" class="nav-back">
+    <svg viewBox="0 0 14 14"><path d="M9 2L4 7l5 5"/></svg>
+    Back to Scorer
+  </a>
+</nav>
+
+<main>
+
+  <!-- LOOKUP -->
+  <div class="lookup-screen" id="lookup-screen">
+    <img src="Joule-gem.png" class="lookup-gem" alt="" />
+    <h1 class="lookup-title">Your Progress Journey</h1>
+    <p class="lookup-sub">Enter your Employee ID or email to see your score history, improvement over time, and what to focus on next.</p>
+    <input class="lookup-input" id="lookup-input" type="text" placeholder="your.email@company.com" />
+    <button class="btn-lookup" id="btn-lookup">View My Progress</button>
+    <div class="lookup-error" id="lookup-error"></div>
+  </div>
+
+  <!-- JOURNEY -->
+  <div class="journey" id="journey">
+    <div class="page">
+
+      <div class="journey-hero" id="journey-hero">
+        <div class="journey-hero-left">
+          <div class="journey-hero-name" id="journey-name">—</div>
+          <div class="journey-hero-sub"  id="journey-id">—</div>
+          <div class="hero-level" id="journey-level"></div>
+        </div>
+        <div class="journey-hero-right" id="journey-stats"></div>
+      </div>
+
+      <div class="trend-card" id="trend-card" style="display:none;">
+        <div class="trend-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Score Trend
+        </div>
+        <div class="trend-chart" id="trend-chart"></div>
+      </div>
+
+      <div class="criteria-card" id="criteria-card" style="display:none;">
+        <div class="criteria-title">Criterion Progress (latest vs first attempt)</div>
+        <div id="criteria-rows"></div>
+      </div>
+
+      <div id="attempts-container"></div>
+
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const API = 'http://localhost:3000';
+
+  // Pre-fill from URL param
+  const urlId = new URLSearchParams(location.search).get('id');
+  if (urlId) {
+    document.getElementById('lookup-input').value = urlId;
+    loadProgress(urlId);
+  }
+
+  document.getElementById('btn-lookup').addEventListener('click', () => {
+    const id = document.getElementById('lookup-input').value.trim();
+    if (!id) return;
+    loadProgress(id);
+  });
+  document.getElementById('lookup-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-lookup').click();
+  });
+
+  async function loadProgress(candidateId) {
+    document.getElementById('lookup-error').textContent = '';
+    try {
+      const res  = await fetch(API + '/progress/' + encodeURIComponent(candidateId));
+      const data = await res.json();
+      if (!data.attempts || !data.attempts.length) {
+        document.getElementById('lookup-error').textContent = 'No submissions found for this ID. Make sure you use the same ID/email you entered when submitting.';
+        return;
+      }
+      document.getElementById('lookup-screen').style.display = 'none';
+      document.getElementById('journey').classList.add('visible');
+      renderJourney(data.candidate_id, data.attempts);
+    } catch {
+      document.getElementById('lookup-error').textContent = 'Could not load results — is the server running?';
+    }
+  }
+
+  function levelInfo(score) {
+    if (score >= 95) return { label:'🥇 Gold Advisor',   cls:'level-gold'   };
+    if (score >= 90) return { label:'🥈 Silver Advisor', cls:'level-silver' };
+    if (score >= 80) return { label:'🥉 Bronze Advisor', cls:'level-bronze' };
+    return { label:'Below Passing', cls:'level-below' };
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  }
+
+  function overallScore(r) {
+    return r.overall_score || Math.round((r.pdf_score + r.pptx_score + (r.video_score ?? r.pptx_score)) / (r.video_score != null ? 3 : 2));
+  }
+
+  function renderJourney(candidateId, attempts) {
+    const latest = attempts[attempts.length - 1];
+    const first  = attempts[0];
+    const best   = Math.max(...attempts.map(r => overallScore(r)));
+    const lv     = levelInfo(overallScore(latest));
+
+    // Hero
+    document.getElementById('journey-name').textContent = latest.candidate_name || candidateId;
+    document.getElementById('journey-id').textContent   = candidateId + (latest.team ? ' · ' + latest.team : '');
+    const lvEl = document.getElementById('journey-level');
+    lvEl.textContent = lv.label; lvEl.className = 'hero-level ' + lv.cls;
+
+    document.getElementById('journey-stats').innerHTML = [
+      { val: attempts.length, label:'Attempts' },
+      { val: overallScore(latest) + '%', label:'Latest Score' },
+      { val: best + '%', label:'Best Score' },
+      { val: overallScore(latest) - overallScore(first) >= 0 ? '+' + (overallScore(latest)-overallScore(first)) : (overallScore(latest)-overallScore(first)), label:'Improvement' },
+    ].map(s => `<div class="hero-stat"><div class="hero-stat-val">${s.val}</div><div class="hero-stat-label">${s.label}</div></div>`).join('');
+
+    // Trend chart (SVG)
+    if (attempts.length > 1) {
+      document.getElementById('trend-card').style.display = 'block';
+      renderTrendChart(attempts.map(r => overallScore(r)));
+    }
+
+    // Criterion progress
+    if (attempts.length > 1 && first.rubric && latest.rubric) {
+      document.getElementById('criteria-card').style.display = 'block';
+      renderCriteriaProgress(first.rubric, latest.rubric);
+    }
+
+    // Attempt cards
+    const container = document.getElementById('attempts-container');
+    container.innerHTML = '';
+    [...attempts].reverse().forEach((r, i) => {
+      const n     = attempts.length - i;
+      const score = overallScore(r);
+      const lv2   = levelInfo(score);
+      const card  = document.createElement('div');
+      card.className = 'attempt-card';
+      card.innerHTML = `
+        <div class="attempt-dot"><div class="attempt-dot-inner"></div></div>
+        <div class="attempt-header">
+          <div>
+            <div class="attempt-num">Attempt ${n}</div>
+            <span class="attempt-level ${lv2.cls}" style="margin-top:4px;display:inline-block">${lv2.label}</span>
+          </div>
+          <div class="attempt-date">${fmtDate(r.scored_at)}</div>
+        </div>
+        <div class="attempt-scores">
+          <div class="attempt-score-box"><div class="attempt-score-label">Overall</div><div class="attempt-score-val">${score}%</div></div>
+          <div class="attempt-score-box"><div class="attempt-score-label">Summary</div><div class="attempt-score-val">${r.pdf_score??'—'}</div></div>
+          <div class="attempt-score-box"><div class="attempt-score-label">Slides</div><div class="attempt-score-val">${r.pptx_score??'—'}</div></div>
+          ${r.video_score!=null?`<div class="attempt-score-box"><div class="attempt-score-label">Video</div><div class="attempt-score-val">${r.video_score}</div></div>`:''}
+        </div>
+        ${r.pdf_feedback ? `<div class="attempt-feedback">${r.pdf_feedback}</div>` : ''}`;
+      container.appendChild(card);
+    });
+  }
+
+  function renderTrendChart(scores) {
+    const container = document.getElementById('trend-chart');
+    const W = container.offsetWidth || 700, H = 130;
+    const minS = Math.max(0, Math.min(...scores) - 10);
+    const maxS = Math.min(100, Math.max(...scores) + 10);
+    const pad  = 40;
+    const xStep = (W - pad*2) / Math.max(scores.length - 1, 1);
+
+    const pts = scores.map((s,i) => ({
+      x: pad + i * xStep,
+      y: H - pad - ((s - minS) / (maxS - minS)) * (H - pad*2),
+      score: s,
+    }));
+
+    const pathD = pts.map((p,i) => (i===0?`M${p.x},${p.y}`:`L${p.x},${p.y}`)).join(' ');
+    const areaD = `${pathD} L${pts[pts.length-1].x},${H-pad} L${pts[0].x},${H-pad} Z`;
+
+    const circles = pts.map(p => `
+      <circle cx="${p.x}" cy="${p.y}" r="5" fill="var(--gem-blue)" stroke="white" stroke-width="2"/>
+      <text x="${p.x}" y="${p.y-12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink-2)">${p.score}%</text>`).join('');
+
+    const yLines = [minS, Math.round((minS+maxS)/2), maxS].map(v => {
+      const y = H - pad - ((v - minS) / (maxS - minS)) * (H - pad*2);
+      return `<line x1="${pad}" y1="${y}" x2="${W-pad}" y2="${y}" stroke="var(--border)" stroke-width="1"/>
+              <text x="${pad-6}" y="${y+4}" text-anchor="end" font-size="10" fill="var(--ink-3)">${v}%</text>`;
+    }).join('');
+
+    const xLabels = scores.map((s,i) => `<text x="${pad+i*xStep}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--ink-3)">Att ${i+1}</text>`).join('');
+
+    container.innerHTML = `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <linearGradient id="trend-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1A3AE8" stop-opacity="0.12"/>
+          <stop offset="100%" stop-color="#1A3AE8" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${yLines}
+      <path d="${areaD}" fill="url(#trend-grad)"/>
+      <path d="${pathD}" fill="none" stroke="url(#tline-grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <defs><linearGradient id="tline-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#1A3AE8"/><stop offset="100%" stop-color="#8A50F0"/></linearGradient></defs>
+      ${circles}
+      ${xLabels}
+    </svg>`;
+  }
+
+  function renderCriteriaProgress(firstRubric, latestRubric) {
+    const container = document.getElementById('criteria-rows');
+    container.innerHTML = '';
+    const firstMap  = Object.fromEntries(firstRubric.map(r  => [r.criterion, r]));
+    const latestMap = Object.fromEntries(latestRubric.map(r => [r.criterion, r]));
+
+    Object.keys(latestMap).forEach(criterion => {
+      const f = firstMap[criterion];
+      const l = latestMap[criterion];
+      if (!f || !l) return;
+      const fAvg = f.video_score != null ? Math.round((f.pdf_score+f.pptx_score+f.video_score)/3) : Math.round((f.pdf_score+f.pptx_score)/2);
+      const lAvg = l.video_score != null ? Math.round((l.pdf_score+l.pptx_score+l.video_score)/3) : Math.round((l.pdf_score+l.pptx_score)/2);
+      const delta = lAvg - fAvg;
+      const dCls  = delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
+      const dLabel= delta > 0 ? `+${delta}` : delta < 0 ? `${delta}` : '→';
+      const row   = document.createElement('div');
+      row.className = 'criterion-row';
+      row.innerHTML = `
+        <div class="cr-name">${criterion}</div>
+        <span class="cr-delta ${dCls}">${dLabel}</span>
+        <div class="cr-bar"><div class="cr-bar-fill" style="width:0%" data-target="${lAvg}%"></div></div>`;
+      container.appendChild(row);
+    });
+
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      container.querySelectorAll('[data-target]').forEach(el=>{el.style.width=el.dataset.target;});
+    }));
+  }
+</script>
+</body>
+</html>

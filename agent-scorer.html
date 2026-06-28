@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Agent Builder Scorer · SAP Joule Certification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --primary:#1A3AE8; --gem-blue:#1A3AE8; --gem-purple:#8A50F0;
+      --gold:#E8A000; --gold-light:#F5C842;
+      --ink:#0D0D12; --ink-2:#3D3D4A; --ink-3:#8A8A99;
+      --white:#FFFFFF; --surface:#F7F7FA; --border:#E8E8F0;
+      --error:#DC2626;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    html{scroll-behavior:smooth;}
+    body{font-family:'72','Inter',sans-serif;background:var(--white);color:var(--ink);-webkit-font-smoothing:antialiased;}
+    .page-header{margin-top:60px;}
+    a{color:inherit;text-decoration:none;}
+
+    /* NAV */
+    nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 48px;height:60px;background:rgba(255,255,255,0.88);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);}
+    .nav-logo{font-weight:700;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:10px;}
+    .nav-gem{width:54px;height:20px;object-fit:contain;}
+    .nav-links{display:flex;gap:28px;list-style:none;}
+    .nav-links a{font-size:13px;font-weight:500;color:var(--ink-2);transition:color 0.2s;}
+    .nav-links a:hover{color:var(--primary);}
+    .nav-badge{background:linear-gradient(135deg,var(--gold),#f5a623);color:white;padding:7px 18px;border-radius:20px;font-size:13px;font-weight:700;}
+
+    /* PAGE HEADER */
+    .page-header{background:linear-gradient(160deg,#07093A 0%,#1A0A38 40%,#2A1200 100%);padding:56px 24px 44px;text-align:center;position:relative;overflow:hidden;border-bottom:1px solid rgba(232,160,0,0.15);}
+    .page-header-bg{position:absolute;inset:0;background:radial-gradient(ellipse 60% 80% at 50% 0%,rgba(232,160,0,0.12) 0%,transparent 65%),radial-gradient(ellipse 40% 40% at 80% 60%,rgba(232,160,0,0.07) 0%,transparent 55%);pointer-events:none;}
+    .page-gem{width:200px;height:74px;object-fit:contain;opacity:0.10;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+    .page-eyebrow{font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;position:relative;}
+    .page-title{font-family:'72','Inter',sans-serif;font-size:clamp(26px,5vw,44px);font-weight:800;letter-spacing:-0.025em;color:var(--white);margin-bottom:12px;position:relative;}
+    .page-sub{font-size:15px;color:rgba(255,255,255,0.6);line-height:1.6;max-width:600px;margin:0 auto;position:relative;}
+    .program-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(232,160,0,0.15);border:1px solid rgba(232,160,0,0.35);border-radius:20px;padding:6px 16px;font-size:12px;font-weight:700;color:var(--gold);margin-bottom:16px;position:relative;}
+    .auto-fail-notice{display:inline-flex;align-items:center;gap:8px;background:rgba(220,38,38,0.07);border:1px solid rgba(220,38,38,0.2);border-radius:12px;padding:8px 16px;font-size:12px;font-weight:600;color:#dc2626;margin-top:8px;}
+
+    /* FORM */
+    .form-wrap{max-width:980px;margin:0 auto;padding:40px 24px 100px;}
+    .section-label{font-size:11px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px;margin-top:0;}
+    .field-label{font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-3);display:flex;align-items:center;gap:4px;margin-bottom:6px;}
+    .required-star{color:var(--error);}
+    .field-input{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:10px;font-size:14px;font-family:'72','Inter',sans-serif;color:var(--ink);background:var(--white);outline:none;transition:border-color 0.2s;}
+    .field-input:focus{border-color:var(--gold);}
+    .candidate-card{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:22px 24px;margin-bottom:28px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:16px;}
+
+    /* UPLOAD */
+    .upload-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+    .upload-card{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:20px;transition:border-color 0.2s;}
+    .upload-card.has-file{border-color:var(--gold);}
+    .upload-meta{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;}
+    .upload-title{font-size:14px;font-weight:700;color:var(--ink);margin-bottom:4px;}
+    .upload-desc{font-size:12px;color:var(--ink-3);margin-bottom:12px;line-height:1.4;}
+    .drop-zone{border:2px dashed var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;transition:border-color 0.2s,background 0.2s;position:relative;}
+    .drop-zone:hover,.drop-zone.drag-over{border-color:var(--gold);background:rgba(232,160,0,0.03);}
+    .drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+    .drop-zone-label{font-size:12px;color:var(--ink-3);pointer-events:none;}
+    .drop-zone-label strong{color:var(--gold);}
+    .file-chip{display:flex;align-items:center;gap:8px;background:rgba(232,160,0,0.08);border:1px solid rgba(232,160,0,0.2);border-radius:8px;padding:6px 10px;margin-top:8px;font-size:12px;font-weight:600;color:var(--ink);}
+    .file-chip-remove{margin-left:auto;cursor:pointer;color:var(--ink-3);font-size:14px;line-height:1;}
+    .file-chip-remove:hover{color:var(--error);}
+
+    /* AUDIENCE */
+    .audience-card{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:22px 24px;margin-bottom:28px;}
+    .audience-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px;}
+    .audience-group-label{font-size:10px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px;padding:0 2px;}
+    .audience-chips{display:flex;flex-direction:column;gap:6px;}
+    .audience-chip{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;transition:background 0.15s;font-size:12px;font-weight:500;color:var(--ink-2);}
+    .audience-chip:hover{background:var(--surface);}
+    .audience-chip.selected{background:rgba(232,160,0,0.08);color:var(--ink);font-weight:600;}
+    .audience-chip.selected::before{content:'✓';color:var(--gold);font-size:11px;font-weight:700;}
+    .audience-group-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;transition:border-color 0.2s;}
+    .audience-group-box.active{border-color:var(--gold);background:rgba(232,160,0,0.03);}
+    .audience-selected-summary{display:none;align-items:center;gap:8px;background:rgba(232,160,0,0.07);border:1px solid rgba(232,160,0,0.2);border-radius:10px;padding:10px 14px;margin-top:14px;font-size:13px;font-weight:600;color:var(--ink);}
+    .audience-selected-summary.visible{display:flex;}
+    .audience-clear-btn{margin-left:auto;font-size:12px;color:var(--ink-3);background:none;border:none;cursor:pointer;font-family:'72','Inter',sans-serif;}
+    .audience-clear-btn:hover{color:var(--error);}
+
+    /* AUDIENCE EXPECTATIONS */
+    .audience-expectations{margin-top:16px;border:1px solid var(--border);border-radius:12px;overflow:hidden;animation:fadeIn 0.2s ease;}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+    .audience-exp-header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--surface);border-bottom:1px solid var(--border);}
+    .audience-exp-icon{font-size:22px;}
+    .audience-exp-title{font-size:13px;font-weight:700;color:var(--ink);}
+    .audience-exp-role{font-size:12px;color:var(--ink-3);margin-top:2px;}
+    .audience-exp-cols{display:grid;grid-template-columns:1fr 1fr;}
+    .audience-exp-col{padding:14px 18px;}
+    .audience-exp-col-green{border-right:1px solid var(--border);background:rgba(22,163,74,0.03);}
+    .audience-exp-col-red{background:rgba(220,38,38,0.03);}
+    .audience-exp-col-label{font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:10px;}
+    .audience-exp-col-green .audience-exp-col-label{color:#16a34a;}
+    .audience-exp-col-red .audience-exp-col-label{color:#dc2626;}
+    .audience-exp-list{margin:0;padding:0 0 0 16px;display:flex;flex-direction:column;gap:6px;}
+    .audience-exp-list li{font-size:12px;color:var(--ink-2);line-height:1.5;}
+
+    /* TIME GUIDE */
+    .time-guide-btn{background:none;border:1px solid var(--border);border-radius:10px;padding:4px 10px;font-size:11px;font-weight:600;color:var(--gold);cursor:pointer;display:none;align-items:center;gap:7px;font-family:'72','Inter',sans-serif;margin-left:8px;}
+    .time-guide-btn:hover{background:rgba(232,160,0,0.06);border-color:var(--gold);}
+    .time-guide-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;}
+    .time-guide-modal{background:var(--white);border-radius:18px;width:100%;max-width:620px;max-height:88vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,0.18);}
+    .time-guide-modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 24px 18px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--white);z-index:1;border-radius:18px 18px 0 0;}
+    .time-guide-modal-title{font-size:16px;font-weight:800;color:var(--ink);}
+    .time-guide-modal-sub{font-size:12px;color:var(--ink-3);margin-top:3px;}
+    .time-guide-close{background:none;border:none;font-size:18px;cursor:pointer;color:var(--ink-3);padding:4px;line-height:1;}
+    .time-guide-sections{padding:16px 24px;display:flex;flex-direction:column;gap:0;}
+    .time-guide-row{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--border);}
+    .time-guide-row:last-child{border-bottom:none;}
+    .time-guide-num{font-size:11px;font-weight:800;color:var(--ink-3);background:var(--surface);border-radius:6px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+    .time-guide-section-name{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:3px;}
+    .time-guide-section-tip{font-size:12px;color:var(--ink-3);line-height:1.5;}
+    .time-guide-time-badge{font-size:12px;font-weight:700;background:rgba(232,160,0,0.1);color:var(--gold);padding:4px 10px;border-radius:8px;white-space:nowrap;margin-top:1px;}
+    .time-guide-time-badge.highlight{background:rgba(232,160,0,0.2);}
+    .time-guide-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;background:var(--surface);border-radius:0 0 18px 18px;}
+
+    /* DEMO REQUIREMENT NOTICE */
+    .demo-requirement{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:28px;display:flex;align-items:flex-start;gap:14px;}
+    .demo-req-icon{font-size:22px;flex-shrink:0;margin-top:1px;}
+    .demo-req-title{font-size:13px;font-weight:700;color:#dc2626;margin-bottom:4px;}
+    .demo-req-sub{font-size:12px;color:var(--ink-2);line-height:1.5;}
+    .mandatory-notice{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:14px 18px;margin-bottom:28px;}
+    .mandatory-notice-title{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px;display:flex;align-items:center;gap:7px;}
+    .mandatory-notice-title svg{width:14px;height:14px;stroke:var(--gold);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .mandatory-chips{display:flex;flex-wrap:wrap;gap:6px;}
+    .mandatory-chip{font-size:11px;font-weight:600;padding:3px 10px;border-radius:8px;display:flex;align-items:center;gap:5px;}
+    .mandatory-chip.required{background:rgba(232,160,0,0.1);color:var(--gold);}
+    .mandatory-chip.optional{background:var(--surface);color:var(--ink-3);}
+
+    /* TOGGLE */
+    .practice-toggle-row{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+    .practice-toggle-row.active{border-color:rgba(232,160,0,0.35);background:rgba(232,160,0,0.04);}
+    .practice-toggle-info{display:flex;align-items:center;gap:12px;}
+    .practice-toggle-icon{font-size:22px;}
+    .practice-toggle-title{font-size:14px;font-weight:700;color:var(--ink);}
+    .practice-toggle-sub{font-size:12px;color:var(--ink-3);margin-top:2px;}
+    .toggle-switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0;}
+    .toggle-switch input{opacity:0;width:0;height:0;}
+    .toggle-track{position:absolute;cursor:pointer;inset:0;background:#ccc;border-radius:24px;transition:background 0.2s;}
+    .toggle-switch input:checked + .toggle-track{background:var(--gold);}
+    .toggle-thumb{position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:white;border-radius:50%;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.15);}
+    .toggle-switch input:checked + .toggle-track .toggle-thumb{transform:translateX(20px);}
+
+    /* ARENA SHORTCUT */
+    .arena-shortcut{background:linear-gradient(135deg,rgba(26,58,232,0.04),rgba(138,80,240,0.06));border:1px solid rgba(26,58,232,0.14);border-radius:14px;padding:16px 20px;margin-bottom:28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+    .arena-shortcut-icon{font-size:24px;flex-shrink:0;}
+    .arena-shortcut-title{font-size:14px;font-weight:700;color:var(--ink);}
+    .arena-shortcut-sub{font-size:12px;color:var(--ink-3);margin-top:2px;}
+    .btn-arena{margin-left:auto;padding:9px 18px;background:var(--primary);color:white;border-radius:10px;font-size:13px;font-weight:600;white-space:nowrap;transition:opacity 0.2s;}
+    .btn-arena:hover{opacity:0.85;}
+
+    /* SIGNAL */
+    .signal-input-card{background:linear-gradient(135deg,rgba(232,160,0,0.06),rgba(232,160,0,0.03));border:1px solid rgba(232,160,0,0.25);border-radius:16px;padding:18px 22px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+    .signal-input-left{display:flex;align-items:flex-start;gap:13px;flex:1;min-width:0;}
+    .signal-logo{font-size:26px;flex-shrink:0;margin-top:2px;}
+    .signal-input-title{font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+    .signal-badge{font-size:10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;background:rgba(232,160,0,0.15);color:var(--gold);padding:3px 9px;border-radius:8px;}
+    .signal-input-sub{font-size:12px;color:var(--ink-3);line-height:1.5;}
+
+    /* SUBMIT */
+    .submit-wrap{margin-top:40px;display:flex;flex-direction:column;align-items:center;gap:12px;}
+    .btn-score{padding:16px 48px;background:linear-gradient(135deg,var(--gold),#f5a623);color:white;border:none;border-radius:14px;font-size:16px;font-weight:800;font-family:'72','Inter',sans-serif;cursor:pointer;transition:opacity 0.2s,transform 0.1s;box-shadow:0 4px 16px rgba(232,160,0,0.3);}
+    .btn-score:hover:not(:disabled){opacity:0.9;transform:translateY(-1px);}
+    .btn-score:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+    .btn-score-sub{font-size:12px;color:var(--ink-3);text-align:center;}
+
+    /* LOADING */
+    .loading{display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:60px 0;text-align:center;}
+    .loading.visible{display:flex;}
+    .loading-spinner{width:48px;height:48px;border:3px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin 0.8s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .loading-title{font-size:16px;font-weight:700;color:var(--ink);}
+    .loading-sub{font-size:13px;color:var(--ink-3);}
+
+    /* RESULTS */
+    #results{display:none;padding-top:32px;}
+    #results.visible{display:block;}
+    .auto-fail-banner{display:none;background:rgba(220,38,38,0.08);border:2px solid rgba(220,38,38,0.4);border-radius:14px;padding:20px 24px;margin-bottom:22px;gap:14px;align-items:flex-start;}
+    .auto-fail-banner.visible{display:flex;}
+    .auto-fail-banner-icon{font-size:28px;flex-shrink:0;}
+    .auto-fail-banner-title{font-size:16px;font-weight:800;color:#dc2626;margin-bottom:4px;}
+    .auto-fail-banner-msg{font-size:13px;color:#7f1d1d;line-height:1.55;}
+    .practice-banner{display:none;background:rgba(232,160,0,0.10);border:1px solid rgba(232,160,0,0.3);border-radius:14px;padding:13px 18px;margin-bottom:22px;font-size:13px;font-weight:600;color:var(--gold);align-items:center;gap:10px;}
+    .practice-banner.visible{display:flex;}
+    .audience-mismatch-banner{display:none;background:rgba(220,38,38,0.07);border:1px solid rgba(220,38,38,0.3);border-radius:14px;padding:16px 20px;margin-bottom:22px;gap:14px;align-items:flex-start;}
+    .audience-mismatch-banner.visible{display:flex;}
+    .audience-mismatch-icon{font-size:22px;flex-shrink:0;margin-top:1px;}
+    .audience-mismatch-title{font-size:14px;font-weight:700;color:#dc2626;margin-bottom:4px;}
+    .audience-mismatch-msg{font-size:13px;color:#7f1d1d;line-height:1.55;}
+
+    /* SCORE CARDS */
+    .results-scores{display:grid;gap:16px;margin-bottom:24px;}
+    .results-scores.two-up{grid-template-columns:1fr 1fr;}
+    .results-scores.three-up{grid-template-columns:1fr 1fr 1fr;}
+    .score-card{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:24px;text-align:center;}
+    .score-card-label{font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px;}
+    .score-ring-wrap{position:relative;display:inline-block;margin-bottom:12px;}
+    .score-ring{width:90px;height:90px;transform:rotate(-90deg);}
+    .score-ring-track{fill:none;stroke:var(--border);stroke-width:7;}
+    .score-ring-fill{fill:none;stroke-width:7;stroke-linecap:round;stroke-dasharray:245;stroke-dashoffset:245;transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);}
+    .score-ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+    .score-num{font-size:24px;font-weight:900;color:var(--ink);line-height:1;}
+    .score-level{font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:3px 8px;border-radius:6px;margin-bottom:8px;display:inline-block;}
+    .score-level.gold{background:rgba(232,160,0,0.12);color:var(--gold);}
+    .score-level.silver{background:rgba(148,163,184,0.12);color:#64748b;}
+    .score-level.bronze{background:rgba(180,120,60,0.12);color:#92400e;}
+    .score-level.fail{background:rgba(220,38,38,0.1);color:#dc2626;}
+    .score-feedback{font-size:12px;color:var(--ink-2);line-height:1.5;text-align:left;}
+
+    /* RUBRIC TABLE */
+    .rubric-table{width:100%;border-collapse:collapse;margin-bottom:24px;}
+    .rubric-table th{font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--ink-3);padding:10px 12px;text-align:left;border-bottom:2px solid var(--border);background:var(--surface);}
+    .rubric-table td{padding:12px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top;}
+    .rubric-table tr:last-child td{border-bottom:none;}
+    .rubric-criterion{font-weight:600;color:var(--ink);}
+    .rubric-weight{color:var(--ink-3);font-size:12px;}
+    .rubric-feedback{color:var(--ink-2);font-size:12px;line-height:1.5;}
+    .rubric-score-pill{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;white-space:nowrap;}
+
+    /* SAVE */
+    .save-banner{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 22px;margin-top:24px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+    .save-banner-info{flex:1;}
+    .save-banner-title{font-size:14px;font-weight:700;color:var(--ink);margin-bottom:3px;}
+    .save-banner-sub{font-size:12px;color:var(--ink-3);}
+    .btn-save{padding:10px 22px;background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple));color:white;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:'72','Inter',sans-serif;transition:opacity 0.2s;white-space:nowrap;}
+    .btn-save:hover:not(:disabled){opacity:0.85;}
+    .btn-save:disabled{opacity:0.4;cursor:not-allowed;}
+    .save-status{font-size:12px;margin-top:6px;}
+
+    @media(max-width:680px){
+      nav{padding:0 20px;}
+      .form-wrap{padding:24px 20px 80px;}
+      .upload-row,.results-scores,.results-scores.two-up,.results-scores.three-up{grid-template-columns:1fr;}
+      .audience-groups,.audience-exp-cols{grid-template-columns:1fr;}
+      .candidate-card{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <img src="Joule-gem.png" class="nav-gem" alt="Joule gem" />
+    AI Agent Builder Certification
+  </div>
+  <ul class="nav-links">
+    <li><a href="index.html">← Hub</a></li>
+    <li><a href="scorer.html">Joule Advisor</a></li>
+    <li><a href="#" class="nav-badge" style="pointer-events:none;opacity:0.6;">AI Agent Builder</a></li>
+    <li><a href="arena.html">Delivery Coach</a></li>
+  </ul>
+</nav>
+
+<div class="page-header">
+  <div class="page-header-bg"></div>
+  <img src="Joule-gem.png" class="page-gem" alt="" aria-hidden="true" />
+  <p class="page-eyebrow">SAP Joule Studio AI Agent Builder</p>
+  <div class="program-badge">🤖 Certification 02</div>
+  <h1 class="page-title">Score Your Submission</h1>
+  <p class="page-sub">Upload your required materials to be evaluated by Coach Prez using the AI Agent Builder rubric.</p>
+</div>
+
+<div class="form-wrap">
+
+  <!-- CANDIDATE -->
+  <p class="section-label">Candidate</p>
+  <div class="candidate-card">
+    <div>
+      <label class="field-label" for="candidate-name">Full Name <span class="required-star">*</span></label>
+      <input class="field-input" type="text" id="candidate-name" placeholder="Jane Smith" autocomplete="name" />
+    </div>
+    <div>
+      <label class="field-label" for="candidate-id">Employee ID / Email <span class="required-star">*</span></label>
+      <input class="field-input" type="text" id="candidate-id" placeholder="jsmith@company.com" />
+    </div>
+    <div>
+      <label class="field-label" for="candidate-team">Manager Email <span style="color:var(--ink-3);font-weight:400;font-size:10px;">(optional)</span></label>
+      <input class="field-input" type="email" id="candidate-team" placeholder="manager@company.com" />
+    </div>
+    <div>
+      <label class="field-label" for="experience-level">Experience Level <span class="required-star">*</span></label>
+      <select class="field-input" id="experience-level">
+        <option value="">Select level…</option>
+        <option value="Associate">Associate</option>
+        <option value="Advisor / Consultant">Advisor / Consultant</option>
+        <option value="Sr. Advisor / Consultant">Sr. Advisor / Consultant</option>
+        <option value="Principal / Expert">Principal / Expert</option>
+        <option value="Manager">Manager</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- DELIVERY COACH -->
+  <div class="arena-shortcut">
+    <div class="arena-shortcut-icon">⚡</div>
+    <div>
+      <div class="arena-shortcut-title">Delivery Coach</div>
+      <div class="arena-shortcut-sub">Practice handling tough customer questions before submitting your AI Agent Builder presentation.</div>
+    </div>
+    <a href="arena.html" class="btn-arena">Open Practice Arena →</a>
+  </div>
+
+  <!-- PRACTICE MODE -->
+  <div class="practice-toggle-row" id="practice-toggle-row">
+    <div class="practice-toggle-info">
+      <div class="practice-toggle-icon">🎯</div>
+      <div>
+        <div class="practice-toggle-title">Practice Mode</div>
+        <div class="practice-toggle-sub">Full AI scoring — not recorded, doesn't count toward your official attempts. Limited to <strong>2 practice runs</strong>.</div>
+      </div>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="practice-mode-toggle" />
+      <span class="toggle-track"><span class="toggle-thumb"></span></span>
+    </label>
+  </div>
+
+  <!-- SIGNAL -->
+  <div class="signal-input-card">
+    <div class="signal-input-left">
+      <div class="signal-logo">📡</div>
+      <div>
+        <div class="signal-input-title">SIGNAL <span class="signal-badge">Strategic Intelligence Score</span></div>
+        <div class="signal-input-sub">Enter your target customer's company name to score how well your AI solution aligned to their real strategic priorities.</div>
+      </div>
+    </div>
+    <input class="field-input" id="target-company" type="text" placeholder="e.g. ExxonMobil, Siemens, Walmart…" style="max-width:260px;" />
+  </div>
+
+  <!-- MANDATORY ASSETS NOTICE -->
+  <div class="mandatory-notice" id="mandatory-notice">
+    <div class="mandatory-notice-title">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Required uploads for this submission
+    </div>
+    <div class="mandatory-chips" id="mandatory-chips"></div>
+  </div>
+
+  <!-- AUDIENCE -->
+  <p class="section-label">Target Audience</p>
+  <div class="audience-card">
+    <div class="field-label">Who is this presentation pitched to? <span class="required-star">*</span></div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:4px;">Select the specific role targeted. Claude scores audience alignment and applies a mismatch penalty if content doesn't match the declared level.</div>
+    <div class="audience-groups" id="audience-groups"></div>
+
+    <div class="audience-expectations" id="audience-expectations" style="display:none;">
+      <div class="audience-exp-header">
+        <span class="audience-exp-icon" id="audience-exp-icon"></span>
+        <div>
+          <div class="audience-exp-title" id="audience-exp-title"></div>
+          <div class="audience-exp-role" id="audience-exp-role"></div>
+        </div>
+      </div>
+      <div class="audience-exp-cols">
+        <div class="audience-exp-col audience-exp-col-green">
+          <div class="audience-exp-col-label">✓ Claude expects to see</div>
+          <ul class="audience-exp-list" id="audience-exp-expects"></ul>
+        </div>
+        <div class="audience-exp-col audience-exp-col-red">
+          <div class="audience-exp-col-label">✗ Avoid — triggers mismatch penalty</div>
+          <ul class="audience-exp-list" id="audience-exp-avoid"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="audience-selected-summary" id="audience-summary">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      <span id="audience-summary-text"></span>
+      <button class="time-guide-btn" id="time-guide-btn">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Time Guide
+      </button>
+      <button class="audience-clear-btn" id="audience-clear-btn">Clear</button>
+    </div>
+  </div>
+
+  <!-- TIME GUIDE MODAL -->
+  <div class="time-guide-overlay" id="time-guide-overlay" style="display:none;">
+    <div class="time-guide-modal">
+      <div class="time-guide-modal-header">
+        <div>
+          <div class="time-guide-modal-title">Suggested Presentation Time Guide</div>
+          <div class="time-guide-modal-sub" id="time-guide-modal-sub"></div>
+        </div>
+        <button class="time-guide-close" id="time-guide-close">✕</button>
+      </div>
+      <div class="time-guide-sections" id="time-guide-sections"></div>
+      <div class="time-guide-footer">
+        <span>⏱ Total: <strong>30 minutes</strong></span>
+        <span style="color:var(--ink-3)">Times are suggestions — the demo is your centrepiece.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPLOADS -->
+  <p class="section-label">Documents</p>
+  <div class="upload-row" style="margin-bottom:28px;">
+    <div class="upload-card" id="card-pdf">
+      <div class="upload-meta">Deliverable 01</div>
+      <div class="upload-title">Executive Summary</div>
+      <div class="upload-desc">One-page PDF or PPTX answering: How does your AI solution help customers improve business outcomes?</div>
+      <div class="drop-zone" id="drop-pdf">
+        <input type="file" id="input-pdf" accept=".pdf,.pptx,.ppt" />
+        <div class="drop-zone-label">Drop file or <strong>browse</strong><br/><span style="font-size:11px;opacity:0.7;">PDF or PPTX</span></div>
+      </div>
+      <div id="chip-pdf" style="display:none;"></div>
+    </div>
+    <div class="upload-card" id="card-pptx">
+      <div class="upload-meta">Deliverable 02</div>
+      <div class="upload-title">Presentation Slides</div>
+      <div class="upload-desc">Your full presentation deck covering all 6 sections including the AI Agent demonstration.</div>
+      <div class="drop-zone" id="drop-pptx">
+        <input type="file" id="input-pptx" accept=".pptx,.ppt" />
+        <div class="drop-zone-label">Drop file or <strong>browse</strong><br/><span style="font-size:11px;opacity:0.7;">PPTX</span></div>
+      </div>
+      <div id="chip-pptx" style="display:none;"></div>
+    </div>
+  </div>
+
+  <p class="section-label">Video Recording</p>
+  <div class="upload-row" style="margin-bottom:28px;">
+    <div class="upload-card" id="card-video">
+      <div class="upload-meta">Deliverable 03 — Required</div>
+      <div class="upload-title">Recorded Presentation + Demo</div>
+      <div class="upload-desc">Max 20 minutes. Must include live Joule Studio demo. Screen sharing required, webcam recommended.</div>
+      <div class="drop-zone" id="drop-video">
+        <input type="file" id="input-video" accept=".mp4,.mov,.webm,.avi,.mkv" />
+        <div class="drop-zone-label">Drop video or <strong>browse</strong><br/><span style="font-size:11px;opacity:0.7;">MP4, MOV, WEBM</span></div>
+      </div>
+      <div id="chip-video" style="display:none;"></div>
+    </div>
+    <div class="upload-card" id="card-vtt">
+      <div class="upload-meta">Required</div>
+      <div class="upload-title">VTT Transcript</div>
+      <div class="upload-desc">Required for delivery analysis and demo detection — pace, filler words, section coverage, and auto-fail check.</div>
+      <div class="drop-zone" id="drop-vtt">
+        <input type="file" id="input-vtt" accept=".vtt" />
+        <div class="drop-zone-label">Drop .vtt or <strong>browse</strong><br/><span style="font-size:11px;opacity:0.7;">.vtt only</span></div>
+      </div>
+      <div id="chip-vtt" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- SUBMIT -->
+  <div class="submit-wrap">
+    <button class="btn-score" id="btn-score" disabled>Score My AI Agent Submission</button>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="loading-spinner"></div>
+    <div class="loading-title">Evaluating your AI Agent submission…</div>
+    <div class="loading-sub">Claude is reviewing your solution design, demo quality, and business outcomes</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <!-- Auto-fail banner -->
+    <div class="auto-fail-banner" id="auto-fail-banner">
+      <div class="auto-fail-banner-icon">❌</div>
+      <div>
+        <div class="auto-fail-banner-title">Automatic Certification Failure — No Demo Detected</div>
+        <div class="auto-fail-banner-msg">Your submission does not include a working Joule Studio application or AI Agent demonstration. This is a mandatory requirement for the AI Agent Builder Certification. All scores have been set to zero. Please rebuild your submission to include a live, functioning demo that shows the business problem, inputs, workflow, actions, outputs, and measurable outcomes.</div>
+      </div>
+    </div>
+
+    <!-- Practice banner -->
+    <div class="practice-banner" id="practice-banner">
+      🎯 Practice Run — this score is not recorded and does not count toward your attempts.
+    </div>
+
+    <!-- Audience mismatch banner -->
+    <div class="audience-mismatch-banner" id="audience-mismatch-banner">
+      <div class="audience-mismatch-icon">⚠️</div>
+      <div>
+        <div class="audience-mismatch-title">Audience Mismatch Detected</div>
+        <div class="audience-mismatch-msg" id="audience-mismatch-msg"></div>
+      </div>
+    </div>
+
+    <!-- Score cards -->
+    <div class="results-scores two-up" id="scores-row">
+      <div class="score-card">
+        <div class="score-card-label">Executive Summary</div>
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 90 90">
+            <circle class="score-ring-track" cx="45" cy="45" r="39"/>
+            <circle class="score-ring-fill" id="ring-pdf" cx="45" cy="45" r="39" stroke="url(#grad-agent)"/>
+            <defs><linearGradient id="grad-agent" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#E8A000"/><stop offset="100%" stop-color="#F5C842"/></linearGradient></defs>
+          </svg>
+          <div class="score-ring-label"><span class="score-num" id="num-pdf">—</span></div>
+        </div>
+        <span class="score-level" id="level-pdf"></span>
+        <div class="score-feedback" id="feedback-pdf"></div>
+      </div>
+      <div class="score-card">
+        <div class="score-card-label">Presentation Slides</div>
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 90 90">
+            <circle class="score-ring-track" cx="45" cy="45" r="39"/>
+            <circle class="score-ring-fill" id="ring-pptx" cx="45" cy="45" r="39" stroke="url(#grad-agent)"/>
+          </svg>
+          <div class="score-ring-label"><span class="score-num" id="num-pptx">—</span></div>
+        </div>
+        <span class="score-level" id="level-pptx"></span>
+        <div class="score-feedback" id="feedback-pptx"></div>
+      </div>
+      <div class="score-card" id="score-card-video" style="display:none;">
+        <div class="score-card-label">Video Presentation</div>
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 90 90">
+            <circle class="score-ring-track" cx="45" cy="45" r="39"/>
+            <circle class="score-ring-fill" id="ring-video" cx="45" cy="45" r="39" stroke="url(#grad-agent)"/>
+          </svg>
+          <div class="score-ring-label"><span class="score-num" id="num-video">—</span></div>
+        </div>
+        <span class="score-level" id="level-video"></span>
+        <div class="score-feedback" id="feedback-video"></div>
+      </div>
+    </div>
+
+    <!-- Rubric table -->
+    <table class="rubric-table" id="rubric-table">
+      <thead>
+        <tr>
+          <th>Criterion</th>
+          <th style="width:60px;text-align:center;">Weight</th>
+          <th style="width:70px;text-align:center;">PDF</th>
+          <th style="width:70px;text-align:center;" id="th-pptx">Slides</th>
+          <th style="width:70px;text-align:center;display:none;" id="th-video">Video</th>
+          <th>Feedback</th>
+        </tr>
+      </thead>
+      <tbody id="rubric-body"></tbody>
+    </table>
+
+    <!-- Save -->
+    <div class="save-banner" id="save-banner">
+      <div class="save-banner-info">
+        <div class="save-banner-title" id="save-banner-title"></div>
+        <div class="save-banner-sub">Record will be saved to the admin dashboard.</div>
+        <div class="save-status" id="save-status" style="display:none;"></div>
+      </div>
+      <button class="btn-save" id="btn-save">Save Result</button>
+    </div>
+
+  </div><!-- end results -->
+</div><!-- end form-wrap -->
+
+<script>
+  const API = 'http://localhost:3000';
+  let isPracticeMode = false;
+  let selectedAudience = null;
+  let pdfFile = null, pptxFile = null, videoFile = null, vttFile = null;
+  let lastResultData = null;
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // ── SECTIONS (6 for AI Agent Builder) ────────────────────────────────────
+  const SIX_SECTIONS = ['Autonomous Enterprise','SAP Business AI','Customer Scenario','Solution Design','Joule Demo','Executive Summary'];
+  const SECTION_KEYWORDS = {
+    'Autonomous Enterprise': ['autonomous enterprise','autonomous','transformation'],
+    'SAP Business AI':       ['sap business ai','business ai','joule','trusted data'],
+    'Customer Scenario':     ['customer','scenario','use case','employee onboarding','travel','procurement'],
+    'Solution Design':       ['solution design','architecture','tradeoff','tradeoffs','build vs','governance'],
+    'Joule Demo':            ['demo','demonstration','let me show','built','joule studio','agent','workflow','inputs','outputs'],
+    'Executive Summary':     ['close','closing','conclusion','why should','competitive','time-to-value'],
+  };
+  const FILLER_WORDS = ['um','uh','like','you know','sort of','kind of','basically','literally','actually','right','okay so'];
+
+  // ── AUDIENCE DATA ────────────────────────────────────────────────────────
+  const AUDIENCE_DATA = {
+    'Strategic / C-Suite': [
+      'Chief Executive Officer (CEO)','Chief Financial Officer (CFO)','Chief Operating Officer (COO)',
+      'Chief Information Officer (CIO)','Chief Technology Officer (CTO)','Chief Digital Officer (CDO)',
+      'Chief Data Officer','Chief Human Resources Officer (CHRO)','Chief Procurement Officer (CPO)',
+    ],
+    'Tactical / Line of Business Leaders': [
+      'VP of Finance','VP of Operations','VP of IT','VP of Supply Chain','VP of Procurement',
+      'Director of Finance','Director of Operations','Director of IT','Director of Supply Chain',
+      'Program Manager','Transformation Lead','Business Process Owner',
+    ],
+    'Operational / Execution Roles': [
+      'Finance Manager','Procurement Manager','Supply Chain Manager','IT Manager',
+      'System Administrator','Business Analyst','Solution Architect','Integration Lead',
+      'Data Analyst','Process Analyst','End User / Power User',
+    ],
+  };
+
+  const AUDIENCE_EXPECTATIONS = {
+    'Strategic / C-Suite': {
+      icon:'🏛️', headline:'Boardroom-level language required',
+      expects:['Business outcomes and ROI from AI — not technical specs','Competitive risk of not adopting AI now','Strategic vision tied to the Autonomous Enterprise','Why this AI solution vs alternatives at enterprise scale'],
+      avoid:['System architecture detail or API specifics','Step-by-step workflow explanation','Technical jargon or implementation minutiae'],
+    },
+    'Tactical / Line of Business Leaders': {
+      icon:'📊', headline:'Process impact and decision rationale',
+      expects:['How the AI Agent improves their team\'s specific processes','Department-level productivity and cost metrics','Why this architecture over alternatives — decision rationale','Clear ownership and time-to-value'],
+      avoid:['Pure C-suite strategy without operational grounding','Deep technical implementation detail'],
+    },
+    'Operational / Execution Roles': {
+      icon:'⚙️', headline:'Hands-on detail and workflow specifics',
+      expects:['Exact workflow changes — inputs, actions, outputs step by step','System integration specifics and data flows','What changes for them personally day-to-day','Concrete productivity numbers tied to their tasks'],
+      avoid:['High-level strategy without operational grounding','Vague transformation narratives without tangible actions'],
+    },
+  };
+
+  // ── TIME GUIDE (AI Agent Builder — 6 sections, 30 min) ───────────────────
+  const TIME_GUIDE_BASE = [
+    { num:1, name:'Autonomous Enterprise Vision', desc:'Open with WHY — business transformation, competitive risk, and why AI now.',
+      times:{'Strategic / C-Suite':5,'Tactical / Line of Business Leaders':3,'Operational / Execution Roles':2} },
+    { num:2, name:'SAP Business AI, Joule & Joule Studio', desc:'Position the platform — trusted data, enterprise execution, responsible AI.',
+      times:{'Strategic / C-Suite':3,'Tactical / Line of Business Leaders':3,'Operational / Execution Roles':4} },
+    { num:3, name:'Customer Scenario', desc:'Pick a real scenario — employee onboarding, travel approvals, procurement, etc. Explain who you\'re selling to and why.',
+      times:{'Strategic / C-Suite':4,'Tactical / Line of Business Leaders':4,'Operational / Execution Roles':3} },
+    { num:4, name:'Solution Design', desc:'Business challenge, architecture decision, and tradeoffs: complexity, time-to-value, scalability, governance, user adoption.',
+      times:{'Strategic / C-Suite':3,'Tactical / Line of Business Leaders':4,'Operational / Execution Roles':5} },
+    { num:5, name:'Joule Studio / AI Agent Demo', desc:'🔴 MANDATORY — Build and demonstrate a working Joule Studio app or AI Agent. Show inputs, workflow, actions, outputs, and outcomes.',
+      times:{'Strategic / C-Suite':11,'Tactical / Line of Business Leaders':12,'Operational / Execution Roles':14}, highlight:true },
+    { num:6, name:'Executive Summary', desc:'Why should a customer care? Business outcomes, strategic value, competitive differentiation, time-to-value.',
+      times:{'Strategic / C-Suite':4,'Tactical / Line of Business Leaders':4,'Operational / Execution Roles':2}, gold:true },
+  ];
+
+  const TIME_GUIDE_TIPS = {
+    'Strategic / C-Suite': { sub:'C-Suite focus — lead with competitive risk, keep demo outcome-focused, close with strategic urgency.' },
+    'Tactical / Line of Business Leaders': { sub:'LoB focus — connect demo to department metrics, emphasise decision rationale and time-to-value.' },
+    'Operational / Execution Roles': { sub:'Operational focus — spend more time on demo specifics, workflow changes, and hands-on impact.' },
+  };
+
+  // ── AUDIENCE SELECTOR ─────────────────────────────────────────────────────
+  function buildAudienceSelector() {
+    const container = document.getElementById('audience-groups');
+    container.innerHTML = '';
+    Object.entries(AUDIENCE_DATA).forEach(([group, roles]) => {
+      const col = document.createElement('div');
+      col.innerHTML = `<div class="audience-group-label">${group}</div>`;
+      const box = document.createElement('div');
+      box.className = 'audience-group-box';
+      box.id = 'group-box-' + group;
+      const chips = document.createElement('div');
+      chips.className = 'audience-chips';
+      roles.forEach(role => {
+        const chip = document.createElement('div');
+        chip.className = 'audience-chip';
+        chip.dataset.group = group;
+        chip.dataset.role = role;
+        chip.innerHTML = `<span>${role}</span>`;
+        chip.addEventListener('click', () => selectAudience(group, role));
+        chips.appendChild(chip);
+      });
+      box.appendChild(chips);
+      col.appendChild(box);
+      container.appendChild(col);
+    });
+  }
+
+  function selectAudience(group, role) {
+    document.querySelectorAll('.audience-chip').forEach(c => c.classList.remove('selected'));
+    document.querySelectorAll('.audience-group-box').forEach(b => b.classList.remove('active'));
+    selectedAudience = { group, role };
+    document.querySelectorAll('.audience-chip').forEach(c => {
+      if (c.dataset.group === group && c.dataset.role === role) c.classList.add('selected');
+    });
+    document.getElementById('group-box-' + group)?.classList.add('active');
+    const exp = AUDIENCE_EXPECTATIONS[group];
+    if (exp) {
+      document.getElementById('audience-exp-icon').textContent = exp.icon;
+      document.getElementById('audience-exp-title').textContent = exp.headline;
+      document.getElementById('audience-exp-role').textContent = role + ' · ' + group;
+      document.getElementById('audience-exp-expects').innerHTML = exp.expects.map(e => `<li>${e}</li>`).join('');
+      document.getElementById('audience-exp-avoid').innerHTML = exp.avoid.map(e => `<li>${e}</li>`).join('');
+      document.getElementById('audience-expectations').style.display = 'block';
+    }
+    document.getElementById('audience-summary-text').innerHTML = `Targeting <strong>${role}</strong> <span style="color:var(--ink-3)">· ${group}</span>`;
+    document.getElementById('audience-summary').classList.add('visible');
+    document.getElementById('time-guide-btn').style.display = 'inline-flex';
+    updateSubmitBtn();
+  }
+
+  document.getElementById('audience-clear-btn').addEventListener('click', () => {
+    selectedAudience = null;
+    document.querySelectorAll('.audience-chip').forEach(c => c.classList.remove('selected'));
+    document.querySelectorAll('.audience-group-box').forEach(b => b.classList.remove('active'));
+    document.getElementById('audience-summary').classList.remove('visible');
+    document.getElementById('audience-expectations').style.display = 'none';
+    document.getElementById('time-guide-btn').style.display = 'none';
+    updateSubmitBtn();
+  });
+
+  // ── TIME GUIDE ────────────────────────────────────────────────────────────
+  function showTimeGuide(group, role) {
+    const tips = TIME_GUIDE_TIPS[group] || TIME_GUIDE_TIPS['Tactical / Line of Business Leaders'];
+    document.getElementById('time-guide-modal-sub').textContent = `Targeting ${role} · ${tips.sub}`;
+    const container = document.getElementById('time-guide-sections');
+    container.innerHTML = '';
+    TIME_GUIDE_BASE.forEach(sec => {
+      const mins = sec.times[group] || sec.times['Tactical / Line of Business Leaders'];
+      const row = document.createElement('div');
+      row.className = 'time-guide-row';
+      row.innerHTML = `
+        <div class="time-guide-num">${sec.num}</div>
+        <div>
+          <div class="time-guide-section-name">${sec.name}</div>
+          <div class="time-guide-section-tip">${sec.desc}</div>
+        </div>
+        <div class="time-guide-time-badge ${sec.highlight ? 'highlight' : ''}">${mins} min</div>`;
+      container.appendChild(row);
+    });
+    document.getElementById('time-guide-overlay').style.display = 'flex';
+  }
+
+  document.getElementById('time-guide-btn').addEventListener('click', () => {
+    if (selectedAudience) showTimeGuide(selectedAudience.group, selectedAudience.role);
+  });
+  document.getElementById('time-guide-close').addEventListener('click', () => {
+    document.getElementById('time-guide-overlay').style.display = 'none';
+  });
+  document.getElementById('time-guide-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('time-guide-overlay'))
+      document.getElementById('time-guide-overlay').style.display = 'none';
+  });
+
+  // ── PRACTICE MODE ─────────────────────────────────────────────────────────
+  document.getElementById('practice-mode-toggle').addEventListener('change', function() {
+    isPracticeMode = this.checked;
+    document.getElementById('practice-toggle-row').classList.toggle('active', isPracticeMode);
+  });
+
+  // ── FILE HANDLING ─────────────────────────────────────────────────────────
+  function setupDrop(key, accept) {
+    const drop = document.getElementById('drop-' + key);
+    const input = document.getElementById('input-' + key);
+    const chip = document.getElementById('chip-' + key);
+    const card = document.getElementById('card-' + key);
+
+    function setFile(file) {
+      if (key === 'pdf') pdfFile = file;
+      else if (key === 'pptx') pptxFile = file;
+      else if (key === 'video') videoFile = file;
+      else if (key === 'vtt') vttFile = file;
+      chip.innerHTML = `<div class="file-chip">📎 ${file.name} <span class="file-chip-remove" data-key="${key}">✕</span></div>`;
+      chip.style.display = 'block';
+      card.classList.add('has-file');
+      updateSubmitBtn();
+    }
+
+    input.addEventListener('change', e => { if (e.target.files[0]) setFile(e.target.files[0]); });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag-over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('drag-over');
+      if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+    });
+    chip.addEventListener('click', e => {
+      if (e.target.dataset.key) {
+        if (key === 'pdf') pdfFile = null;
+        else if (key === 'pptx') pptxFile = null;
+        else if (key === 'video') videoFile = null;
+        else if (key === 'vtt') vttFile = null;
+        chip.style.display = 'none'; chip.innerHTML = '';
+        card.classList.remove('has-file');
+        input.value = '';
+        updateSubmitBtn();
+      }
+    });
+  }
+  ['pdf','pptx','video','vtt'].forEach(k => setupDrop(k));
+
+  function updateSubmitBtn() {
+    const name  = document.getElementById('candidate-name').value.trim();
+    const id    = document.getElementById('candidate-id').value.trim();
+    const level = document.getElementById('experience-level').value.trim();
+    document.getElementById('btn-score').disabled = !(name && id && selectedAudience && pdfFile && pptxFile && videoFile && vttFile && level);
+  }
+  ['candidate-name','candidate-id'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateSubmitBtn);
+  });
+  document.getElementById('experience-level').addEventListener('change', updateSubmitBtn);
+
+  // ── TEXT EXTRACTION ───────────────────────────────────────────────────────
+  async function extractPDF(file) {
+    const ab = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: ab}).promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map(s => s.str).join(' ') + '\n';
+    }
+    return text;
+  }
+
+  async function extractPPTX(file) {
+    const ab = await file.arrayBuffer();
+    const zip = await JSZip.loadAsync(ab);
+    let text = '';
+    for (const [name, entry] of Object.entries(zip.files)) {
+      if (name.startsWith('ppt/slides/slide') && name.endsWith('.xml')) {
+        const xml = await entry.async('string');
+        text += xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') + '\n';
+      }
+    }
+    return text;
+  }
+
+  function parseVTT(text) {
+    const lines = text.split('\n');
+    let transcript = '', segments = [];
+    let currentStart = 0, currentEnd = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      const timeMatch = line.match(/(\d{2}:\d{2}:\d{2}[.,]\d{3})\s+-->\s+(\d{2}:\d{2}:\d{2}[.,]\d{3})/);
+      if (timeMatch) {
+        const toSec = t => { const [h,m,s] = t.replace(',','.').split(':'); return +h*3600 + +m*60 + +parseFloat(s); };
+        currentStart = toSec(timeMatch[1]);
+        currentEnd = toSec(timeMatch[2]);
+      } else if (line && !line.startsWith('WEBVTT') && !/^\d+$/.test(line) && !timeMatch) {
+        if (line.length > 1) {
+          transcript += line + ' ';
+          segments.push({ start: currentStart, end: currentEnd, text: line });
+        }
+      }
+    }
+    return { text: transcript.trim(), segments };
+  }
+
+  function analyseDelivery(vttData) {
+    const { text, segments } = vttData;
+    const words = text.split(/\s+/).filter(Boolean);
+    const duration = segments.length ? Math.max(...segments.map(s => s.end)) : 0;
+    const wpmOverall = duration > 0 ? Math.round(words.length / (duration / 60)) : 0;
+    let pauseCount = 0, longPauseCount = 0;
+    for (let i = 1; i < segments.length; i++) {
+      const gap = segments[i].start - segments[i-1].end;
+      if (gap > 1.5) { pauseCount++; if (gap > 4) longPauseCount++; }
+    }
+    const lowerText = text.toLowerCase();
+    let fillerCount = 0;
+    const foundFillers = [];
+    FILLER_WORDS.forEach(fw => {
+      const re = new RegExp('\\b' + fw + '\\b', 'gi');
+      const m = (lowerText.match(re) || []).length;
+      if (m > 0) { fillerCount += m; foundFillers.push(fw); }
+    });
+    let coveredCount = 0;
+    const sectionsDetected = {};
+    SIX_SECTIONS.forEach(sec => {
+      const keywords = SECTION_KEYWORDS[sec] || [];
+      const found = keywords.some(kw => lowerText.includes(kw));
+      sectionsDetected[sec] = found;
+      if (found) coveredCount++;
+    });
+    return { duration_seconds: Math.round(duration), wpm_overall: wpmOverall, pause_count: pauseCount, long_pause_count: longPauseCount, filler_count: fillerCount, filler_words: foundFillers, sections_detected: sectionsDetected, sections_coverage_pct: Math.round(coveredCount / SIX_SECTIONS.length * 100), covered_count: coveredCount };
+  }
+
+  // ── SCORING ───────────────────────────────────────────────────────────────
+  document.getElementById('btn-score').addEventListener('click', async () => {
+    const name    = document.getElementById('candidate-name').value.trim();
+    const id      = document.getElementById('candidate-id').value.trim();
+    const team    = document.getElementById('candidate-team').value.trim();
+    const expLevel = document.getElementById('experience-level').value.trim();
+    const company = document.getElementById('target-company').value.trim();
+
+    document.getElementById('btn-score').disabled = true;
+    document.getElementById('loading').classList.add('visible');
+    document.getElementById('results').style.display = 'none';
+
+    try {
+      const [pdfText, pptxText] = await Promise.all([
+        pdfFile?.name.endsWith('.pptx') || pdfFile?.name.endsWith('.ppt') ? extractPPTX(pdfFile) : pdfFile ? extractPDF(pdfFile) : Promise.resolve(''),
+        pptxFile ? extractPPTX(pptxFile) : Promise.resolve(''),
+      ]);
+
+      let transcript = null, deliveryStats = null;
+      if (vttFile) {
+        const vttText = await vttFile.text();
+        const vttData = parseVTT(vttText);
+        transcript = vttData.text;
+        deliveryStats = analyseDelivery(vttData);
+      }
+
+      const scoreRes = await fetch(API + '/score-agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pdf_text: pdfText, pptx_text: pptxText,
+          transcript, delivery_stats: deliveryStats,
+          candidate_id: id, candidate_name: name, candidate_team: team, experience_level: expLevel,
+          target_audience_role: selectedAudience?.role,
+          target_audience_group: selectedAudience?.group,
+          target_company: company,
+          is_practice: isPracticeMode,
+        }),
+      });
+
+      if (!scoreRes.ok) throw new Error('Scoring failed: ' + scoreRes.status);
+      const data = await scoreRes.json();
+      lastResultData = { ...data, candidate_id: id, candidate_name: name, candidate_team: team, experience_level: expLevel, scored_at: new Date().toISOString(), target_audience: selectedAudience, target_company: company };
+      renderResults(data, deliveryStats);
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      document.getElementById('loading').classList.remove('visible');
+      document.getElementById('btn-score').disabled = false;
+    }
+  });
+
+  // ── RENDER RESULTS ────────────────────────────────────────────────────────
+  function levelLabel(score) {
+    if (score >= 95) return { label:'Gold Advisor', cls:'gold' };
+    if (score >= 90) return { label:'Silver Advisor', cls:'silver' };
+    if (score >= 80) return { label:'Bronze Advisor', cls:'bronze' };
+    return { label:'Below Passing', cls:'fail' };
+  }
+
+  function animateRing(id, score) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const circumference = 245;
+    setTimeout(() => {
+      el.style.strokeDashoffset = circumference - (circumference * score / 100);
+    }, 100);
+  }
+
+  function renderResults(data, deliveryStats) {
+    const results = document.getElementById('results');
+    results.style.display = 'block';
+
+    // Auto-fail banner
+    const failBanner = document.getElementById('auto-fail-banner');
+    failBanner.classList.toggle('visible', !!data.demo_missing);
+    failBanner.style.display = data.demo_missing ? 'flex' : 'none';
+
+    // Practice banner
+    document.getElementById('practice-banner').classList.toggle('visible', !!data._practice);
+    document.getElementById('save-banner').style.display = data._practice ? 'none' : '';
+
+    // Audience mismatch banner
+    const mismatchBanner = document.getElementById('audience-mismatch-banner');
+    const mismatchMsg = document.getElementById('audience-mismatch-msg');
+    if (data.audience_mismatch && data.audience_mismatch_feedback) {
+      const penalty = data._mismatch_penalty_applied ? ` A ${data._mismatch_penalty_applied}-point penalty has been applied.` : '';
+      mismatchMsg.textContent = data.audience_mismatch_feedback + penalty;
+      mismatchBanner.classList.add('visible');
+      mismatchBanner.style.display = 'flex';
+    } else {
+      mismatchBanner.classList.remove('visible');
+      mismatchBanner.style.display = 'none';
+    }
+
+    // Score cards
+    const hasVideo = data.video_score != null;
+    document.getElementById('scores-row').className = 'results-scores ' + (hasVideo ? 'three-up' : 'two-up');
+    ['pdf','pptx'].forEach(key => {
+      document.getElementById('num-' + key).textContent = data[key + '_score'];
+      document.getElementById('feedback-' + key).textContent = data[key + '_feedback'] || '';
+      const lv = levelLabel(data[key + '_score']);
+      const el = document.getElementById('level-' + key);
+      el.textContent = lv.label; el.className = 'score-level ' + lv.cls;
+      animateRing('ring-' + key, data[key + '_score']);
+    });
+    if (hasVideo) {
+      document.getElementById('score-card-video').style.display = 'block';
+      document.getElementById('num-video').textContent = data.video_score;
+      document.getElementById('feedback-video').textContent = data.video_feedback || '';
+      const lv = levelLabel(data.video_score);
+      const el = document.getElementById('level-video');
+      el.textContent = lv.label; el.className = 'score-level ' + lv.cls;
+      animateRing('ring-video', data.video_score);
+    }
+
+    // Rubric table
+    const tbody = document.getElementById('rubric-body');
+    tbody.innerHTML = '';
+    if (data.th_video) document.getElementById('th-video').style.display = '';
+    (data.rubric || []).forEach(r => {
+      const pillColor = s => s >= 80 ? 'background:rgba(22,163,74,0.1);color:#16a34a;' : s >= 60 ? 'background:rgba(232,160,0,0.1);color:var(--gold);' : 'background:rgba(220,38,38,0.1);color:#dc2626;';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><div class="rubric-criterion">${r.criterion}</div></td>
+        <td style="text-align:center;"><span class="rubric-weight">${r.weight}%</span></td>
+        <td style="text-align:center;"><span class="rubric-score-pill" style="${pillColor(r.pdf_score)}">${r.pdf_score}</span></td>
+        <td style="text-align:center;"><span class="rubric-score-pill" style="${pillColor(r.pptx_score)}">${r.pptx_score}</span></td>
+        ${hasVideo ? `<td style="text-align:center;"><span class="rubric-score-pill" style="${pillColor(r.video_score||0)}">${r.video_score ?? '—'}</span></td>` : ''}
+        <td><div class="rubric-feedback">${r.feedback || ''}</div></td>`;
+      tbody.appendChild(tr);
+    });
+
+    // Save banner
+    document.getElementById('save-banner-title').textContent = 'Save result for ' + document.getElementById('candidate-name').value.trim();
+    document.getElementById('save-status').style.display = 'none';
+    document.getElementById('btn-save').disabled = false;
+
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── SAVE RESULT ───────────────────────────────────────────────────────────
+  document.getElementById('btn-save').addEventListener('click', async () => {
+    if (!lastResultData) return;
+    const btn = document.getElementById('btn-save');
+    const status = document.getElementById('save-status');
+    btn.disabled = true;
+    try {
+      const res = await fetch(API + '/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...lastResultData, program: 'agent-builder' }),
+      });
+      if (res.ok) {
+        status.textContent = '✓ Saved successfully';
+        status.style.color = '#16a34a';
+        status.style.display = 'block';
+      } else throw new Error('Save failed');
+    } catch (err) {
+      status.textContent = '✗ ' + err.message;
+      status.style.color = '#dc2626';
+      status.style.display = 'block';
+      btn.disabled = false;
+    }
+  });
+
+  // ── INIT ──────────────────────────────────────────────────────────────────
+  buildAudienceSelector();
+
+  // Mandatory notice — video is always required for AI Agent Builder
+  (function buildMandatoryNotice() {
+    const assets = [
+      { key:'pdf',   label:'Executive Summary',  required:true },
+      { key:'pptx',  label:'Presentation Slides', required:true },
+      { key:'video', label:'Video + Demo',         required:true },
+      { key:'vtt',   label:'VTT Transcript',       required:true },
+    ];
+    const chips = document.getElementById('mandatory-chips');
+    assets.forEach(a => {
+      const chip = document.createElement('span');
+      chip.className = 'mandatory-chip ' + (a.required ? 'required' : 'optional');
+      chip.textContent = (a.required ? '⬤ ' : '○ ') + a.label + (a.required ? ' — Required' : ' — Optional');
+      chips.appendChild(chip);
+    });
+    document.getElementById('mandatory-notice').style.display = 'block';
+  })();
+</script>
+</body>
+</html>

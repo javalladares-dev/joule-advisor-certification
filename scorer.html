@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Submission Scorer · SAP Joule Advisor Certification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    /*
+    ================================================================
+    BACKEND API CONTRACTS
+    ================================================================
+
+    ── TRANSCRIPTION  POST  TRANSCRIPTION_API_URL ──────────────────
+    multipart/form-data:  file, model="whisper-1",
+                          response_format="verbose_json",
+                          timestamp_granularities[]="segment"
+    Response: OpenAI Whisper verbose_json
+      { duration, text, segments:[{id,start,end,text,no_speech_prob}] }
+
+    ── SCORING  POST  SCORING_API_URL ──────────────────────────────
+    { pdf_text, pptx_text, transcript?, delivery_stats?,
+      candidate_id, candidate_name, rubric:[{criterion,weight}] }
+    Response:
+      { pdf_score, pptx_score, video_score?,
+        rubric:[{criterion,weight,pdf_score,pptx_score,video_score?,feedback}],
+        delivery?:{pace_score,pace_feedback,pause_score,pause_feedback,
+                   filler_score,filler_feedback,coverage_score,coverage_feedback},
+        pdf_feedback, pptx_feedback, video_feedback? }
+
+    ── SAVE  POST  SAVE_API_URL ─────────────────────────────────────
+    Full record saved after scoring:
+    {
+      "candidate_id":    "<string>",
+      "candidate_name":  "<string>",
+      "scored_at":       "<ISO 8601>",
+      "pdf_score":       <0–100>,
+      "pptx_score":      <0–100>,
+      "video_score":     <0–100 | null>,
+      "overall_score":   <0–100>,
+      "level":           "Gold" | "Silver" | "Bronze" | "Below Passing",
+      "rubric": [
+        { "criterion": "…", "weight": 15, "pdf_score": 88,
+          "pptx_score": 90, "video_score": 85, "feedback": "…" }
+      ],
+      "delivery": { … } | null,
+      "pdf_feedback":   "…",
+      "pptx_feedback":  "…",
+      "video_feedback": "…" | null,
+      "has_video":      true | false
+    }
+    Expected response: { "ok": true, "id": "<saved record id>" }
+    ================================================================
+    */
+
+    @font-face { font-family:'72'; src:url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Regular.woff2') format('woff2'); font-weight:400; font-display:swap; }
+    @font-face { font-family:'72'; src:url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-SemiBold.woff2') format('woff2'); font-weight:600; font-display:swap; }
+    @font-face { font-family:'72'; src:url('https://ui5.sap.com/resources/sap/ui/core/themes/sap_horizon/fonts/72-Bold.woff2') format('woff2'); font-weight:700; font-display:swap; }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+
+    :root {
+      --gem-blue:#1A3AE8; --gem-mid:#4B5EF5; --gem-purple:#8A50F0; --gem-violet:#C040E8;
+      --primary:#1A3AE8; --surface:#F6F7FF; --white:#FFFFFF;
+      --ink:#0A0C1E; --ink-2:#3D3F60; --ink-3:#8082A8; --border:rgba(26,58,232,0.10);
+      --gold:#E8A000; --gold-light:#FFD166; --success:#16A34A; --error:#DC2626; --warn:#D97706;
+    }
+
+    html { scroll-behavior:smooth; }
+    body { font-family:'72','Inter',sans-serif; background:var(--white); color:var(--ink); -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+
+    /* NAV */
+    nav { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:0 48px; height:60px; background:rgba(255,255,255,0.88); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); }
+    .nav-logo { font-weight:700; font-size:15px; color:var(--ink); display:flex; align-items:center; gap:10px; text-decoration:none; }
+    .nav-gem  { width:54px; height:20px; object-fit:contain; }
+    .nav-links { display:flex; gap:24px; list-style:none; align-items:center; }
+    .nav-links a { font-size:13px; font-weight:500; color:var(--ink-2); text-decoration:none; transition:color 0.2s; }
+    .nav-links a:hover { color:var(--primary); }
+    .nav-cta { background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:var(--white) !important; padding:7px 18px; border-radius:20px; font-size:13px !important; font-weight:600 !important; }
+    .nav-badge { background:linear-gradient(135deg,var(--gold),#f5a623); color:white !important; padding:7px 18px; border-radius:20px; font-size:13px !important; font-weight:700 !important; }
+
+    /* ── MOBILE NAV ── */
+    .nav-hamburger {
+      display:none; flex-direction:column; justify-content:center; gap:5px;
+      background:none; border:none; cursor:pointer; padding:6px; border-radius:8px;
+      transition:background 0.2s;
+    }
+    .nav-hamburger:hover { background:var(--surface); }
+    .nav-hamburger span { display:block; width:22px; height:2px; background:var(--ink); border-radius:2px; transition:transform 0.25s,opacity 0.25s; }
+    .nav-hamburger.open span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
+    .nav-hamburger.open span:nth-child(2) { opacity:0; }
+    .nav-hamburger.open span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
+
+    .nav-mobile-menu {
+      display:none; position:fixed; top:60px; left:0; right:0;
+      background:rgba(255,255,255,0.97); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+      flex-direction:column; padding:12px 24px 20px; gap:0;
+      border-bottom:1px solid var(--border); z-index:99;
+      box-shadow:0 8px 32px rgba(10,12,30,0.08);
+    }
+    .nav-mobile-menu.open { display:flex; }
+    .nav-mobile-menu a {
+      display:flex; align-items:center; gap:8px;
+      padding:13px 0; font-size:15px; font-weight:500;
+      color:var(--ink-2); text-decoration:none;
+      border-bottom:1px solid var(--border); transition:color 0.15s;
+    }
+    .nav-mobile-menu a:last-child { border-bottom:none; }
+    .nav-mobile-menu a:hover { color:var(--primary); }
+    .nav-mobile-menu a svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* LAYOUT */
+    main { padding-top:60px; min-height:100vh; background:var(--surface); }
+
+    .page-header { background:linear-gradient(160deg,#07093A 0%,#0D0B4A 40%,#1A0A38 100%); padding:56px 24px 44px; text-align:center; position:relative; overflow:hidden; }
+    .page-header-bg { position:absolute; inset:0; background:radial-gradient(ellipse 60% 80% at 50% 0%,rgba(26,58,232,0.18) 0%,transparent 65%),radial-gradient(ellipse 40% 40% at 80% 60%,rgba(138,80,240,0.10) 0%,transparent 55%); pointer-events:none; }
+    .page-gem { width:200px; height:74px; object-fit:contain; opacity:0.12; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none; }
+    .page-eyebrow { font-size:11px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:var(--gold); margin-bottom:12px; position:relative; }
+    .page-title   { font-family:'72','Inter',sans-serif; font-size:clamp(26px,5vw,44px); font-weight:800; letter-spacing:-0.025em; color:var(--white); margin-bottom:12px; position:relative; }
+    .page-sub     { font-size:15px; color:rgba(255,255,255,0.60); max-width:520px; margin:0 auto; line-height:1.6; position:relative; }
+
+    .content { max-width:980px; margin:0 auto; padding:40px 24px 80px; }
+
+    .section-label { font-size:11px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--primary); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+    .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    /* CANDIDATE CARD */
+    .candidate-card { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:22px 24px; margin-bottom:28px; display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:16px; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    .field-label { font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-3); display:flex; align-items:center; gap:4px; }
+    .required-star { color:var(--error); }
+    .field-input { font-family:'72','Inter',sans-serif; font-size:14px; color:var(--ink); border:1px solid var(--border); border-radius:10px; padding:9px 13px; background:var(--surface); outline:none; transition:border-color 0.2s; }
+    .field-input:focus { border-color:var(--primary); background:var(--white); }
+    .field-input.invalid { border-color:var(--error); }
+
+    /* API CARD */
+    .api-card { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:22px 24px; margin-bottom:28px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+    .api-input { font-family:monospace; font-size:12px; color:var(--ink); border:1px solid var(--border); border-radius:10px; padding:9px 12px; background:var(--surface); outline:none; transition:border-color 0.2s; width:100%; }
+    .api-input:focus { border-color:var(--primary); background:var(--white); }
+    .field-hint { font-size:11px; color:var(--ink-3); line-height:1.5; margin-top:3px; }
+
+    /* AUDIENCE SELECTOR */
+    .audience-card { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:22px 24px; margin-bottom:28px; }
+    .audience-groups { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:14px; }
+
+    .audience-group-label { font-size:10px; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:var(--ink-3); margin-bottom:8px; padding:0 2px; }
+
+    .audience-group-box { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; transition:border-color 0.2s; }
+    .audience-group-box.active { border-color:var(--primary); background:rgba(26,58,232,0.03); }
+
+    .audience-chips { display:flex; flex-direction:column; gap:4px; }
+    .audience-chip {
+      font-size:12px; font-weight:500; color:var(--ink-2);
+      padding:6px 10px; border-radius:8px; cursor:pointer;
+      border:1px solid transparent; transition:all 0.15s;
+      display:flex; align-items:center; gap:7px; line-height:1.3;
+    }
+    .audience-chip:hover { background:rgba(26,58,232,0.06); color:var(--primary); }
+    .audience-chip.selected { background:linear-gradient(135deg,rgba(26,58,232,0.10),rgba(138,80,240,0.10)); border-color:rgba(26,58,232,0.25); color:var(--primary); font-weight:600; }
+    .audience-chip.selected::before { content:'✓'; font-size:11px; font-weight:700; color:var(--primary); flex-shrink:0; }
+    .audience-chip:not(.selected)::before { content:''; width:11px; flex-shrink:0; }
+
+    .audience-selected-summary { margin-top:12px; padding:10px 14px; background:var(--surface); border-radius:10px; font-size:13px; color:var(--ink-2); display:none; }
+    .audience-selected-summary.visible { display:flex; align-items:center; gap:8px; }
+    .audience-selected-summary strong { color:var(--ink); }
+    .audience-clear-btn { margin-left:auto; font-size:12px; color:var(--ink-3); background:none; border:none; cursor:pointer; font-family:'72','Inter',sans-serif; transition:color 0.15s; }
+    .audience-clear-btn:hover { color:var(--error); }
+    .audience-expectations { margin-top:16px; border:1px solid var(--border); border-radius:12px; overflow:hidden; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+    .audience-exp-header { display:flex; align-items:center; gap:12px; padding:14px 18px; background:var(--surface); border-bottom:1px solid var(--border); }
+    .audience-exp-icon { font-size:22px; }
+    .audience-exp-title { font-size:13px; font-weight:700; color:var(--ink); }
+    .audience-exp-role { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .audience-exp-cols { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+    .audience-exp-col { padding:14px 18px; }
+    .audience-exp-col-green { border-right:1px solid var(--border); background:rgba(22,163,74,0.03); }
+    .audience-exp-col-red { background:rgba(220,38,38,0.03); }
+    .audience-exp-col-label { font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:10px; }
+    .audience-exp-col-green .audience-exp-col-label { color:#16a34a; }
+    .audience-exp-col-red .audience-exp-col-label { color:#dc2626; }
+    .audience-exp-list { margin:0; padding:0 0 0 16px; display:flex; flex-direction:column; gap:6px; }
+    .audience-exp-list li { font-size:12px; color:var(--ink-2); line-height:1.5; }
+    /* Time guide */
+    .time-guide-btn { background:none; border:1px solid var(--border); border-radius:10px; padding:8px 14px; font-size:12px; font-weight:600; color:var(--primary); cursor:pointer; display:inline-flex; align-items:center; gap:7px; font-family:'72','Inter',sans-serif; transition:background 0.15s,border-color 0.15s; }
+    .time-guide-btn:hover { background:rgba(26,58,232,0.04); border-color:var(--primary); }
+    .time-guide-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:999; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .time-guide-modal { background:var(--white); border-radius:18px; width:100%; max-width:620px; max-height:88vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,0.18); }
+    .time-guide-modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:22px 24px 18px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--white); z-index:1; border-radius:18px 18px 0 0; }
+    .time-guide-modal-title { font-size:16px; font-weight:800; color:var(--ink); }
+    .time-guide-modal-sub { font-size:12px; color:var(--ink-3); margin-top:3px; }
+    .time-guide-close { background:none; border:none; font-size:18px; cursor:pointer; color:var(--ink-3); padding:4px; line-height:1; }
+    .time-guide-sections { padding:16px 24px; display:flex; flex-direction:column; gap:0; }
+    .time-guide-row { display:grid; grid-template-columns:28px 1fr auto; gap:12px; align-items:start; padding:14px 0; border-bottom:1px solid var(--border); }
+    .time-guide-row:last-child { border-bottom:none; }
+    .time-guide-num { font-size:11px; font-weight:800; color:var(--ink-3); background:var(--surface); border-radius:6px; width:24px; height:24px; display:flex; align-items:center; justify-content:center; margin-top:1px; }
+    .time-guide-section-name { font-size:13px; font-weight:700; color:var(--ink); margin-bottom:3px; }
+    .time-guide-section-tip { font-size:12px; color:var(--ink-3); line-height:1.5; }
+    .time-guide-time-badge { font-size:12px; font-weight:700; background:rgba(26,58,232,0.08); color:var(--primary); padding:4px 10px; border-radius:8px; white-space:nowrap; margin-top:1px; }
+    .time-guide-time-badge.gold { background:rgba(232,160,0,0.1); color:var(--gold); }
+    .time-guide-footer { padding:14px 24px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; font-size:12px; background:var(--surface); border-radius:0 0 18px 18px; }
+    .upload-row   { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:24px; }
+    .upload-row-1 { display:grid; grid-template-columns:1fr; gap:18px; margin-bottom:28px; }
+
+    .upload-card { background:var(--white); border:1px solid var(--border); border-radius:18px; padding:24px 22px; transition:box-shadow 0.2s,border-color 0.2s; }
+    .upload-card:hover { box-shadow:0 6px 28px rgba(26,58,232,0.07); }
+    .upload-card.has-file  { border-color:rgba(26,58,232,0.28); background:rgba(26,58,232,0.015); }
+    .upload-card.has-error { border-color:rgba(220,38,38,0.28);  background:rgba(220,38,38,0.015); }
+    .upload-card.optional  { border-style:dashed; }
+
+    .upload-meta  { font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-3); margin-bottom:5px; }
+    .upload-title { font-family:'72','Inter',sans-serif; font-size:17px; font-weight:700; color:var(--ink); margin-bottom:4px; display:flex; align-items:center; gap:8px; }
+    .optional-tag { font-size:10px; font-weight:600; padding:2px 8px; border-radius:8px; background:rgba(26,58,232,0.07); color:var(--primary); }
+    .upload-desc  { font-size:12px; color:var(--ink-3); line-height:1.5; margin-bottom:16px; }
+
+    .drop-zone { border:2px dashed var(--border); border-radius:12px; padding:22px 16px; text-align:center; cursor:pointer; position:relative; transition:border-color 0.2s,background 0.2s; }
+    .drop-zone:hover,.drop-zone.drag-over { border-color:var(--primary); background:rgba(26,58,232,0.03); }
+    .drop-zone input[type="file"] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+    .drop-icon { width:32px; height:32px; border-radius:9px; background:var(--surface); display:flex; align-items:center; justify-content:center; margin:0 auto 9px; color:var(--primary); }
+    .drop-icon svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+    .drop-text { font-size:13px; font-weight:500; color:var(--ink-2); margin-bottom:2px; }
+    .drop-hint { font-size:11px; color:var(--ink-3); }
+    .upload-card.video-card .drop-zone { padding:28px 16px; }
+    .upload-card.video-card .drop-icon { width:42px; height:42px; border-radius:11px; }
+    .upload-card.video-card .drop-icon svg { width:20px; height:20px; }
+
+    .file-status { display:none; align-items:center; gap:9px; margin-top:11px; padding:9px 13px; border-radius:10px; font-size:12px; }
+    .file-status.visible { display:flex; }
+    .file-status.ok  { color:var(--success); background:rgba(22,163,74,0.07); }
+    .file-status.err { color:var(--error);   background:rgba(220,38,38,0.07); }
+    .file-status-icon svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .file-status-name { font-weight:600; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .file-status-meta { font-size:11px; color:var(--ink-3); white-space:nowrap; }
+    .file-status-clear { background:none; border:none; cursor:pointer; padding:2px; color:var(--ink-3); line-height:0; transition:color 0.15s; }
+    .file-status-clear:hover { color:var(--error); }
+    .file-status-clear svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    .video-preview-wrap { display:none; margin-top:12px; border-radius:11px; overflow:hidden; border:1px solid var(--border); }
+    .video-preview-wrap.visible { display:block; }
+    .video-preview { width:100%; max-height:200px; background:#000; display:block; }
+
+    /* PRACTICE MODE TOGGLE */
+    .practice-toggle-row { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:16px 20px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px; transition:border-color 0.2s,background 0.2s; }
+    .practice-toggle-row.active { border-color:rgba(232,160,0,0.35); background:rgba(232,160,0,0.04); }
+    .practice-toggle-info { display:flex; align-items:center; gap:12px; }
+    .practice-toggle-icon { font-size:22px; }
+    .practice-toggle-title { font-size:14px; font-weight:700; color:var(--ink); }
+    .practice-toggle-sub   { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .toggle-switch { position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0; cursor:pointer; }
+    .toggle-switch input { opacity:0; width:0; height:0; }
+    .toggle-track { position:absolute; inset:0; background:var(--border); border-radius:24px; transition:background 0.2s; }
+    .toggle-switch input:checked + .toggle-track { background:var(--gold); }
+    .toggle-thumb { position:absolute; width:18px; height:18px; background:#fff; border-radius:50%; top:3px; left:3px; transition:transform 0.2s; box-shadow:0 1px 4px rgba(0,0,0,0.15); }
+    .toggle-switch input:checked + .toggle-track .toggle-thumb { transform:translateX(20px); }
+
+    /* ARENA SHORTCUT */
+    .arena-shortcut { background:linear-gradient(135deg,rgba(26,58,232,0.04),rgba(138,80,240,0.06)); border:1px solid rgba(26,58,232,0.14); border-radius:14px; padding:16px 20px; margin-bottom:28px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+    .arena-shortcut-icon  { font-size:24px; flex-shrink:0; }
+    .arena-shortcut-title { font-size:14px; font-weight:700; color:var(--ink); }
+    .arena-shortcut-sub   { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .btn-arena { margin-left:auto; background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:#fff; padding:9px 20px; border-radius:20px; font-size:13px; font-weight:600; font-family:'72','Inter',sans-serif; text-decoration:none; white-space:nowrap; transition:opacity 0.2s,transform 0.2s; box-shadow:0 2px 12px rgba(138,80,240,0.25); }
+    .btn-arena:hover { opacity:0.88; transform:translateY(-1px); }
+
+    /* PRACTICE BANNER (results) */
+    .practice-banner { display:none; background:rgba(232,160,0,0.10); border:1px solid rgba(232,160,0,0.3); border-radius:14px; padding:13px 18px; margin-bottom:22px; font-size:13px; font-weight:600; color:var(--gold); align-items:center; gap:10px; }
+    .practice-banner.visible { display:flex; }
+    .audience-mismatch-banner { display:none; background:rgba(220,38,38,0.07); border:1px solid rgba(220,38,38,0.3); border-radius:14px; padding:16px 20px; margin-bottom:22px; gap:14px; align-items:flex-start; }
+    .audience-mismatch-banner.visible { display:flex; }
+    .audience-mismatch-icon { font-size:22px; flex-shrink:0; margin-top:1px; }
+    .audience-mismatch-title { font-size:14px; font-weight:700; color:#dc2626; margin-bottom:4px; }
+    .audience-mismatch-msg { font-size:13px; color:#7f1d1d; line-height:1.55; }
+
+    /* CERTIFICATE BUTTON */
+    .cert-row { display:none; justify-content:center; margin-bottom:24px; }
+    .cert-row.visible { display:flex; }
+    .btn-cert { display:flex; align-items:center; gap:9px; background:linear-gradient(135deg,var(--gold),var(--gold-light)); color:#5C3D00; padding:12px 28px; border-radius:50px; font-size:14px; font-weight:700; font-family:'72','Inter',sans-serif; border:none; cursor:pointer; box-shadow:0 4px 18px rgba(232,160,0,0.30); transition:transform 0.2s,box-shadow 0.2s; }
+    .btn-cert:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(232,160,0,0.40); }
+    .btn-cert svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* PROGRESS LINK */
+    .progress-link-row { text-align:center; margin-bottom:24px; }
+    .btn-progress-link { display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; color:var(--primary); background:rgba(26,58,232,0.07); border:none; border-radius:20px; padding:8px 18px; cursor:pointer; font-family:'72','Inter',sans-serif; text-decoration:none; transition:background 0.15s; }
+    .btn-progress-link:hover { background:rgba(26,58,232,0.13); }
+    .btn-progress-link svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* SIGNAL */
+    .signal-input-card { background:linear-gradient(135deg,rgba(232,160,0,0.06),rgba(232,160,0,0.03)); border:1px solid rgba(232,160,0,0.25); border-radius:16px; padding:18px 22px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .signal-input-left { display:flex; align-items:flex-start; gap:13px; flex:1; min-width:0; }
+    .signal-logo { font-size:26px; flex-shrink:0; margin-top:2px; }
+    .signal-input-title { font-size:14px; font-weight:700; color:var(--ink); display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+    .signal-badge { font-size:10px; font-weight:700; letter-spacing:0.07em; text-transform:uppercase; background:rgba(232,160,0,0.15); color:var(--gold); padding:3px 9px; border-radius:8px; }
+    .signal-input-sub { font-size:12px; color:var(--ink-3); line-height:1.5; }
+
+    .signal-card { background:var(--white); border:2px solid rgba(232,160,0,0.3); border-radius:24px; padding:32px 28px; position:relative; overflow:hidden; margin-bottom:28px; }
+    .signal-card::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; background:linear-gradient(90deg,var(--gold),var(--gold-light)); border-radius:24px 24px 0 0; }
+    .signal-card-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:22px; flex-wrap:wrap; gap:14px; }
+    .signal-card-title-wrap { display:flex; align-items:center; gap:12px; }
+    .signal-card-icon { font-size:28px; }
+    .signal-card-title { font-family:'72','Inter',sans-serif; font-size:20px; font-weight:800; color:var(--ink); margin-bottom:3px; }
+    .signal-card-sub   { font-size:12px; color:var(--ink-3); }
+    .signal-company-name { font-size:13px; font-weight:700; color:var(--gold); background:rgba(232,160,0,0.10); padding:4px 12px; border-radius:10px; align-self:flex-start; }
+
+    .signal-score-row { display:flex; align-items:center; gap:28px; margin-bottom:24px; flex-wrap:wrap; }
+    .signal-ring-wrap { position:relative; display:inline-block; flex-shrink:0; }
+    .signal-ring { width:110px; height:110px; transform:rotate(-90deg); }
+    .signal-ring-track { fill:none; stroke:rgba(232,160,0,0.15); stroke-width:7; }
+    .signal-ring-fill  { fill:none; stroke-width:7; stroke-linecap:round; stroke-dasharray:339.3; stroke-dashoffset:339.3; stroke:url(#grad-signal); transition:stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1); }
+    .signal-ring-label { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .signal-ring-num   { font-family:'72','Inter',sans-serif; font-size:28px; font-weight:800; color:var(--ink); line-height:1; }
+    .signal-ring-unit  { font-size:11px; color:var(--ink-3); }
+    .signal-level { display:inline-block; font-size:14px; font-weight:700; padding:5px 14px; border-radius:20px; margin-bottom:8px; }
+    .signal-level.on-target  { background:rgba(22,163,74,0.10);  color:var(--success); }
+    .signal-level.partial    { background:rgba(217,119,6,0.10);  color:var(--warn); }
+    .signal-level.off-freq   { background:rgba(220,38,38,0.10);  color:var(--error); }
+    .signal-summary { font-size:13px; color:var(--ink-2); line-height:1.65; max-width:480px; }
+
+    .signal-priorities { display:flex; flex-direction:column; gap:0; }
+    .signal-priority { display:grid; grid-template-columns:24px 1fr auto; gap:10px; align-items:start; padding:13px 0; border-bottom:1px solid var(--border); }
+    .signal-priority:last-child { border-bottom:none; }
+    .signal-priority-icon { font-size:16px; margin-top:2px; }
+    .signal-priority-name { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:3px; }
+    .signal-priority-note { font-size:12px; color:var(--ink-3); line-height:1.5; }
+    .signal-priority-score { font-family:'72','Inter',sans-serif; font-size:14px; font-weight:700; text-align:right; white-space:nowrap; }
+    .signal-priority-score.high { color:var(--success); }
+    .signal-priority-score.mid  { color:var(--warn); }
+    .signal-priority-score.low  { color:var(--error); }
+
+    .signal-loading { display:flex; align-items:center; gap:12px; padding:24px 0; font-size:14px; color:var(--ink-3); }
+    .signal-spinner { width:20px; height:20px; border:2px solid rgba(232,160,0,0.2); border-top-color:var(--gold); border-radius:50%; animation:spin 0.8s linear infinite; flex-shrink:0; }
+
+    /* ATTEMPT BANNER */
+    .attempt-banner { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:18px 22px; margin-bottom:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .attempt-info  { display:flex; align-items:center; gap:12px; }
+    .attempt-icon  { font-size:22px; }
+    .attempt-title { font-size:14px; font-weight:700; color:var(--ink); }
+    .attempt-sub   { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .attempt-banner.locked { background:rgba(220,38,38,0.04); border-color:rgba(220,38,38,0.2); }
+    .btn-try-again { background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:var(--white); padding:9px 22px; border-radius:20px; font-size:13px; font-weight:600; font-family:'72','Inter',sans-serif; border:none; cursor:pointer; display:flex; align-items:center; gap:7px; transition:opacity 0.2s,transform 0.2s; box-shadow:0 2px 12px rgba(138,80,240,0.25); }
+    .btn-try-again:hover { opacity:0.88; transform:translateY(-1px); }
+    .btn-try-again svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+    .attempt-dots  { display:flex; gap:6px; margin-top:6px; }
+    .attempt-dot   { width:10px; height:10px; border-radius:50%; background:var(--border); }
+    .attempt-dot.used { background:var(--primary); }
+    .attempt-dot.locked { background:var(--error); }
+
+    /* MANDATORY ASSETS NOTICE */
+    .mandatory-notice { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:14px 18px; margin-bottom:28px; display:none; }
+    .mandatory-notice.visible { display:block; }
+    .mandatory-notice-title { font-size:12px; font-weight:700; color:var(--ink); margin-bottom:8px; display:flex; align-items:center; gap:7px; }
+    .mandatory-notice-title svg { width:14px; height:14px; stroke:var(--primary); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .mandatory-chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .mandatory-chip { font-size:11px; font-weight:600; padding:3px 10px; border-radius:8px; display:flex; align-items:center; gap:5px; }
+    .mandatory-chip.required { background:rgba(26,58,232,0.08); color:var(--primary); }
+    .mandatory-chip.optional  { background:var(--surface); color:var(--ink-3); }
+
+    /* IMPROVEMENT PANEL */
+    .improvement-item { padding:16px 0; border-bottom:1px solid var(--border); display:grid; grid-template-columns:28px 1fr; gap:12px; align-items:start; }
+    .improvement-item:last-child { border-bottom:none; padding-bottom:0; }
+    .improvement-rank { width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; }
+    .improvement-rank.secondary { background:var(--surface); color:var(--ink-3); }
+    .improvement-criterion { font-size:13px; font-weight:700; color:var(--ink); margin-bottom:4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .improvement-score-gap { font-size:11px; font-weight:600; padding:2px 8px; border-radius:7px; background:rgba(220,38,38,0.09); color:var(--error); }
+    .improvement-tips { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+    .improvement-tip { font-size:13px; color:var(--ink-2); line-height:1.6; display:flex; align-items:flex-start; gap:8px; }
+    .improvement-tip::before { content:'→'; color:var(--primary); font-weight:700; flex-shrink:0; margin-top:1px; }
+    .improvement-loading { padding:32px; text-align:center; color:var(--ink-3); font-size:14px; display:flex; align-items:center; justify-content:center; gap:10px; }
+    .improvement-spinner { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; }
+
+    /* RUBRIC EDITOR */
+    .rubric-editor { background:var(--white); border:1px solid var(--border); border-radius:18px; overflow:hidden; margin-bottom:28px; }
+    .rubric-editor-header { padding:18px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    .rubric-editor-title  { font-family:'72','Inter',sans-serif; font-size:16px; font-weight:700; color:var(--ink); }
+    .rubric-editor-sub    { font-size:12px; color:var(--ink-3); margin-top:1px; }
+    .rubric-editor-actions { display:flex; align-items:center; gap:10px; }
+    .weight-total { font-size:13px; font-weight:600; padding:5px 12px; border-radius:10px; transition:background 0.2s, color 0.2s; }
+    .weight-total.ok   { background:rgba(22,163,74,0.10); color:var(--success); }
+    .weight-total.warn { background:rgba(217,119,6,0.10);  color:var(--warn); }
+    .weight-total.err  { background:rgba(220,38,38,0.10);  color:var(--error); }
+
+    .btn-add-criterion { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; font-family:'72','Inter',sans-serif; color:var(--primary); background:rgba(26,58,232,0.07); border:none; border-radius:10px; padding:6px 14px; cursor:pointer; transition:background 0.2s; }
+    .btn-add-criterion:hover { background:rgba(26,58,232,0.13); }
+    .btn-add-criterion svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+
+    .rubric-rows { padding:12px 22px 8px; display:flex; flex-direction:column; gap:6px; }
+
+    .rubric-row { display:grid; grid-template-columns:1fr 80px 36px; gap:8px; align-items:center; padding:8px 10px; border-radius:10px; background:var(--surface); transition:background 0.15s; }
+    .rubric-row:hover { background:#ECEEFF; }
+
+    .rubric-row-name { font-size:13px; font-weight:500; color:var(--ink); border:none; background:transparent; outline:none; width:100%; font-family:'72','Inter',sans-serif; }
+    .rubric-row-name:focus { color:var(--primary); }
+
+    .rubric-row-weight { font-family:monospace; font-size:13px; font-weight:600; color:var(--ink); border:1px solid var(--border); border-radius:7px; padding:4px 8px; text-align:right; background:var(--white); outline:none; width:100%; transition:border-color 0.15s; }
+    .rubric-row-weight:focus { border-color:var(--primary); }
+
+    .btn-remove-row { background:none; border:none; cursor:pointer; color:var(--ink-3); line-height:0; padding:4px; border-radius:6px; transition:color 0.15s, background 0.15s; }
+    .btn-remove-row:hover { color:var(--error); background:rgba(220,38,38,0.07); }
+    .btn-remove-row svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    .rubric-editor-footer { padding:10px 22px 14px; display:flex; align-items:center; justify-content:space-between; }
+    .rubric-reset-btn { font-size:12px; font-weight:500; color:var(--ink-3); background:none; border:none; cursor:pointer; font-family:'72','Inter',sans-serif; transition:color 0.15s; }
+    .rubric-reset-btn:hover { color:var(--primary); }
+    .rubric-save-note { font-size:11px; color:var(--ink-3); }
+
+    /* SUBMIT */
+    .submit-row { display:flex; align-items:center; justify-content:center; gap:16px; margin-bottom:44px; }
+    .btn-score { background:linear-gradient(135deg,var(--gem-blue) 0%,var(--gem-purple) 100%); color:var(--white); padding:14px 40px; border-radius:50px; font-size:15px; font-weight:600; font-family:'72','Inter',sans-serif; border:none; cursor:pointer; transition:transform 0.2s,box-shadow 0.2s,opacity 0.2s; box-shadow:0 4px 24px rgba(138,80,240,0.30); display:flex; align-items:center; gap:9px; }
+    .btn-score:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 8px 36px rgba(138,80,240,0.40); }
+    .btn-score:disabled { opacity:0.45; cursor:not-allowed; }
+    .btn-score svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* LOADING */
+    .loading-state { display:none; flex-direction:column; align-items:center; gap:13px; padding:44px 0; text-align:center; }
+    .loading-state.visible { display:flex; }
+    .spinner { width:42px; height:42px; border:3px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .loading-title { font-family:'72','Inter',sans-serif; font-size:18px; font-weight:700; color:var(--ink); }
+    .loading-sub   { font-size:13px; color:var(--ink-3); }
+    .loading-steps { display:flex; flex-direction:column; gap:7px; margin-top:6px; }
+    .loading-step  { font-size:13px; color:var(--ink-3); display:flex; align-items:center; gap:8px; transition:color 0.3s; }
+    .loading-step.active { color:var(--primary); font-weight:500; }
+    .loading-step.done   { color:var(--success); }
+    .step-dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex-shrink:0; }
+
+    /* RESULTS */
+    #results { display:none; }
+    #results.visible { display:block; }
+
+    .demo-badge { display:inline-flex; align-items:center; gap:7px; background:rgba(232,160,0,0.12); border:1px solid rgba(232,160,0,0.3); border-radius:20px; padding:5px 13px; font-size:12px; font-weight:600; color:var(--gold); margin-bottom:20px; }
+    .demo-badge svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* SAVE BANNER */
+    .save-banner { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:18px 22px; margin-bottom:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .save-banner-info { display:flex; align-items:center; gap:12px; }
+    .save-banner-icon { width:36px; height:36px; border-radius:10px; background:rgba(26,58,232,0.08); display:flex; align-items:center; justify-content:center; color:var(--primary); flex-shrink:0; }
+    .save-banner-icon svg { width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+    .save-banner-title { font-size:14px; font-weight:700; color:var(--ink); }
+    .save-banner-sub   { font-size:12px; color:var(--ink-3); margin-top:1px; }
+    .save-banner-actions { display:flex; align-items:center; gap:10px; }
+    .btn-save { background:linear-gradient(135deg,var(--gem-blue),var(--gem-purple)); color:var(--white); padding:9px 22px; border-radius:20px; font-size:13px; font-weight:600; font-family:'72','Inter',sans-serif; border:none; cursor:pointer; display:flex; align-items:center; gap:7px; transition:opacity 0.2s,transform 0.2s; box-shadow:0 2px 12px rgba(138,80,240,0.25); }
+    .btn-save:hover:not(:disabled) { opacity:0.88; transform:translateY(-1px); }
+    .btn-save:disabled { opacity:0.45; cursor:not-allowed; }
+    .btn-save svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .save-status { font-size:13px; font-weight:600; padding:7px 14px; border-radius:20px; }
+    .save-status.ok  { background:rgba(22,163,74,0.10);  color:var(--success); }
+    .save-status.err { background:rgba(220,38,38,0.10);  color:var(--error); }
+
+    /* SCORE RINGS */
+    .results-scores { display:grid; gap:18px; margin-bottom:28px; }
+    .results-scores.two-up   { grid-template-columns:1fr 1fr; }
+    .results-scores.three-up { grid-template-columns:1fr 1fr 1fr; }
+
+    .score-card { background:var(--white); border:1px solid var(--border); border-radius:22px; padding:28px 24px; text-align:center; position:relative; overflow:hidden; }
+    .score-card::before { content:''; position:absolute; top:0; left:0; right:0; height:4px; border-radius:22px 22px 0 0; background:var(--card-bar); }
+    .score-card-pdf   { --card-bar:linear-gradient(90deg,#1A3AE8,#4B5EF5); }
+    .score-card-pptx  { --card-bar:linear-gradient(90deg,#4B5EF5,#8A50F0); }
+    .score-card-video { --card-bar:linear-gradient(90deg,#8A50F0,#C040E8); }
+
+    .score-card-label  { font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-3); margin-bottom:14px; }
+    .score-number-wrap { position:relative; display:inline-block; margin-bottom:10px; }
+    .score-ring        { width:104px; height:104px; transform:rotate(-90deg); }
+    .score-ring-track  { fill:none; stroke:var(--border); stroke-width:7; }
+    .score-ring-fill   { fill:none; stroke-width:7; stroke-linecap:round; stroke-dasharray:339.3; stroke-dashoffset:339.3; transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1); }
+    .score-card-pdf   .score-ring-fill { stroke:url(#grad-pdf);   }
+    .score-card-pptx  .score-ring-fill { stroke:url(#grad-pptx);  }
+    .score-card-video .score-ring-fill { stroke:url(#grad-video); }
+    .score-number-label { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .score-big       { font-family:'72','Inter',sans-serif; font-size:28px; font-weight:800; letter-spacing:-0.03em; color:var(--ink); line-height:1; }
+    .score-pct-label { font-size:11px; font-weight:500; color:var(--ink-3); }
+    .score-level     { display:inline-block; font-size:12px; font-weight:700; padding:4px 12px; border-radius:20px; margin-bottom:12px; }
+    .level-bronze-badge { background:rgba(184,115,51,0.12); color:#CD7F32; }
+    .level-silver-badge { background:rgba(160,160,190,0.12); color:#A0A0BE; }
+    .level-gold-badge   { background:rgba(232,160,0,0.12);  color:var(--gold); }
+    .level-below-badge  { background:rgba(220,38,38,0.10);  color:var(--error); }
+    .score-card-feedback{ font-size:12px; color:var(--ink-2); line-height:1.6; text-align:left; border-top:1px solid var(--border); padding-top:12px; margin-top:2px; }
+
+    /* DELIVERY PANEL */
+    .panel-card { background:var(--white); border:1px solid var(--border); border-radius:18px; overflow:hidden; margin-bottom:24px; }
+    .panel-header { padding:18px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:11px; }
+    .panel-header-icon { width:32px; height:32px; border-radius:9px; background:rgba(138,80,240,0.08); display:flex; align-items:center; justify-content:center; color:var(--gem-purple); flex-shrink:0; }
+    .panel-header-icon svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+    .panel-header-title { font-family:'72','Inter',sans-serif; font-size:15px; font-weight:700; color:var(--ink); }
+    .panel-header-sub   { font-size:11px; color:var(--ink-3); margin-top:1px; }
+
+    .delivery-grid { display:grid; grid-template-columns:1fr 1fr; }
+    .delivery-metric { padding:20px 22px; border-right:1px solid var(--border); border-bottom:1px solid var(--border); }
+    .delivery-metric:nth-child(even) { border-right:none; }
+    .delivery-metric:nth-last-child(-n+2) { border-bottom:none; }
+    .dm-top   { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:9px; }
+    .dm-label { font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-3); }
+    .dm-badge { font-size:11px; font-weight:700; padding:3px 9px; border-radius:9px; }
+    .dm-badge.good { background:rgba(22,163,74,0.10);  color:var(--success); }
+    .dm-badge.warn { background:rgba(217,119,6,0.10);  color:var(--warn); }
+    .dm-badge.bad  { background:rgba(220,38,38,0.10);  color:var(--error); }
+    .dm-value { font-family:'72','Inter',sans-serif; font-size:26px; font-weight:800; letter-spacing:-0.02em; color:var(--ink); margin-bottom:4px; }
+    .dm-unit  { font-size:13px; font-weight:400; color:var(--ink-3); }
+    .dm-bar   { height:4px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:7px; }
+    .dm-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--gem-purple),var(--gem-violet)); transition:width 1.2s cubic-bezier(.4,0,.2,1); }
+    .dm-feedback { font-size:12px; color:var(--ink-3); line-height:1.5; }
+
+    .sections-coverage { padding:16px 22px; border-top:1px solid var(--border); }
+    .sections-coverage-title { font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-3); margin-bottom:10px; }
+    .sections-chips { display:flex; flex-wrap:wrap; gap:7px; }
+    .section-chip { font-size:12px; font-weight:600; padding:4px 11px; border-radius:11px; display:flex; align-items:center; gap:5px; }
+    .section-chip.found   { background:rgba(22,163,74,0.08);  color:var(--success); border:1px solid rgba(22,163,74,0.18); }
+    .section-chip.missing { background:rgba(220,38,38,0.06);  color:var(--error);   border:1px solid rgba(220,38,38,0.16); }
+    .section-chip svg { width:11px; height:11px; stroke:currentColor; fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* RUBRIC TABLE */
+    .rubric-table { width:100%; border-collapse:collapse; }
+    .rubric-table thead th { padding:8px 18px; font-size:10px; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:var(--ink-3); background:var(--surface); border-bottom:1px solid var(--border); text-align:left; }
+    .rubric-table thead th.num { text-align:right; }
+    .rubric-table tbody tr { border-bottom:1px solid var(--border); transition:background 0.15s; }
+    .rubric-table tbody tr:last-child { border-bottom:none; }
+    .rubric-table tbody tr:hover { background:var(--surface); }
+    .rubric-table tbody td { padding:12px 18px; font-size:13px; color:var(--ink-2); vertical-align:top; }
+    .rubric-criterion { font-weight:600; color:var(--ink); margin-bottom:2px; }
+    .rubric-feedback  { font-size:12px; color:var(--ink-3); line-height:1.5; }
+    .weight-badge { font-size:11px; font-weight:700; font-family:monospace; color:var(--ink-3); white-space:nowrap; }
+    .mini-score { display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+    .mini-score-num { font-family:'72','Inter',sans-serif; font-size:14px; font-weight:700; color:var(--ink); }
+    .mini-bar { width:64px; height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+    .mini-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--gem-blue),var(--gem-mid)); transition:width 1s cubic-bezier(.4,0,.2,1); }
+    .mini-bar-fill.pptx  { background:linear-gradient(90deg,var(--gem-mid),var(--gem-purple)); }
+    .mini-bar-fill.video { background:linear-gradient(90deg,var(--gem-purple),var(--gem-violet)); }
+
+    /* TRANSCRIPT */
+    .transcript-header { padding:16px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none; }
+    .transcript-header:hover { background:var(--surface); }
+    .transcript-toggle-icon { color:var(--ink-3); transition:transform 0.3s; }
+    .transcript-toggle-icon svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .transcript-toggle-icon.open { transform:rotate(180deg); }
+    .transcript-body { display:none; padding:18px 22px; max-height:280px; overflow-y:auto; }
+    .transcript-body.open { display:block; }
+    .transcript-text { font-size:12px; line-height:1.75; color:var(--ink-2); white-space:pre-wrap; font-family:monospace; }
+
+    /* RESET */
+    .reset-row { text-align:center; margin-top:8px; }
+    .btn-reset { background:none; border:1px solid var(--border); color:var(--ink-2); padding:9px 26px; border-radius:50px; font-size:14px; font-weight:500; font-family:'72','Inter',sans-serif; cursor:pointer; transition:border-color 0.2s,color 0.2s; }
+    .btn-reset:hover { border-color:var(--primary); color:var(--primary); }
+
+    svg.defs-svg { position:absolute; width:0; height:0; overflow:hidden; }
+
+    @media (max-width:720px) {
+      nav { padding:0 20px; }
+      #nav-back-desktop { display:none; }
+      .nav-hamburger { display:flex; }
+      .upload-row { grid-template-columns:1fr; }
+      .candidate-card { grid-template-columns:1fr; }
+      .api-card { grid-template-columns:1fr; }
+      .results-scores.three-up,.results-scores.two-up { grid-template-columns:1fr; }
+      .delivery-grid { grid-template-columns:1fr; }
+      .delivery-metric { border-right:none !important; }
+      .rubric-table thead th:nth-child(4),
+      .rubric-table tbody td:nth-child(4) { display:none; }
+      .save-banner { flex-direction:column; align-items:flex-start; }
+      .audience-groups { grid-template-columns:1fr !important; }
+      .audience-exp-cols { grid-template-columns:1fr !important; }
+      .audience-exp-col-green { border-right:none; border-bottom:1px solid var(--border); }
+      .signal-input-card { flex-direction:column; }
+      .attempt-banner { flex-direction:column; align-items:flex-start; }
+      .signal-score-row { flex-direction:column; align-items:center; }
+    }
+
+    @media (max-width:480px) {
+      .content { padding:32px 16px 64px; }
+      .candidate-card,.upload-card,.panel-card { padding:18px 14px; border-radius:14px; }
+      .audience-chip { font-size:11px; padding:5px 8px; }
+      .rubric-table thead th:nth-child(3),
+      .rubric-table tbody td:nth-child(3) { display:none; }
+      .score-card { padding:22px 16px; }
+      .score-big { font-size:26px; }
+      .improvement-item { grid-template-columns:24px 1fr; gap:8px; }
+      .btn-score { width:100%; justify-content:center; }
+    }
+
+    @media (max-width:390px) {
+      .page-title { font-size:22px; }
+      .page-sub { font-size:13px; }
+      .section-label { font-size:10px; }
+      .signal-input-card { padding:14px; }
+      .mandatory-chips { gap:4px; }
+      /* Prevent iOS zoom on input focus */
+      .field-input, .api-input { font-size:16px; }
+    }
+  </style>
+</head>
+<body>
+
+<svg class="defs-svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="grad-pdf"    x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#1A3AE8"/><stop offset="100%" stop-color="#4B5EF5"/></linearGradient>
+    <linearGradient id="grad-pptx"   x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#4B5EF5"/><stop offset="100%" stop-color="#8A50F0"/></linearGradient>
+    <linearGradient id="grad-video"  x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8A50F0"/><stop offset="100%" stop-color="#C040E8"/></linearGradient>
+    <linearGradient id="grad-signal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#E8A000"/><stop offset="100%" stop-color="#FFD166"/></linearGradient>
+  </defs>
+</svg>
+
+<nav>
+  <a href="index.html" class="nav-logo">
+    <img src="Joule-gem.png" class="nav-gem" alt="Joule gem" />
+    Joule Advisor Certification
+  </a>
+  <ul class="nav-links" id="nav-links">
+    <li><a href="index.html">← Hub</a></li>
+    <li><a href="#" class="nav-cta" style="pointer-events:none;opacity:0.6;">Joule Advisor</a></li>
+    <li><a href="agent-scorer.html">AI Agent Builder</a></li>
+    <li><a href="arena.html">Delivery Coach</a></li>
+  </ul>
+  <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="nav-mobile-menu" id="nav-mobile-menu">
+    <a href="index.html">
+      <svg viewBox="0 0 14 14"><path d="M9 2L4 7l5 5"/></svg>
+      Back to Program
+    </a>
+    <a href="scorer.html">Score Submission</a>
+    <a href="arena.html">Practice Arena</a>
+  </div>
+</nav>
+
+<main>
+  <div class="page-header">
+    <div class="page-header-bg"></div>
+    <img src="Joule-gem.png" class="page-gem" alt="" aria-hidden="true" />
+    <p class="page-eyebrow">SAP Joule Advisor Certification</p>
+    <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(26,58,232,0.18);border:1px solid rgba(26,58,232,0.35);border-radius:20px;padding:6px 16px;font-size:12px;font-weight:700;color:rgba(255,255,255,0.85);margin-bottom:16px;position:relative;">🎯 Certification 01</div>
+    <h1 class="page-title">Score Your Submission</h1>
+    <p class="page-sub">Upload your required materials to be evaluated by Coach Prez using the Joule Advisor rubric.</p>
+  </div>
+
+  <div class="content">
+
+    <!-- CANDIDATE -->
+    <p class="section-label">Candidate</p>
+    <div class="candidate-card">
+      <div class="field">
+        <label class="field-label" for="candidate-name">Full Name <span class="required-star">*</span></label>
+        <input class="field-input" id="candidate-name" type="text" placeholder="Jane Smith" autocomplete="name" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="candidate-id">Employee ID / Email <span class="required-star">*</span></label>
+        <input class="field-input" id="candidate-id" type="text" placeholder="jsmith@company.com" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="candidate-team">Manager Email <span style="color:var(--ink-3);font-weight:400;font-size:10px;">(optional)</span></label>
+        <input class="field-input" id="candidate-team" type="email" placeholder="manager@company.com" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="experience-level">Experience Level <span class="required-star">*</span></label>
+        <select class="field-input" id="experience-level">
+          <option value="">Select level…</option>
+          <option value="Associate">Associate</option>
+          <option value="Advisor / Consultant">Advisor / Consultant</option>
+          <option value="Sr. Advisor / Consultant">Sr. Advisor / Consultant</option>
+          <option value="Principal / Expert">Principal / Expert</option>
+          <option value="Manager">Manager</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ARENA SHORTCUT -->
+    <div class="arena-shortcut">
+      <div class="arena-shortcut-icon">⚡</div>
+      <div>
+        <div class="arena-shortcut-title">Delivery Coach</div>
+        <div class="arena-shortcut-sub">Practise handling tough customer questions in the AI Arena before you upload your materials.</div>
+      </div>
+      <a href="arena.html" class="btn-arena">Open Practice Arena →</a>
+    </div>
+
+    <!-- PRACTICE MODE TOGGLE -->
+    <div class="practice-toggle-row" id="practice-toggle-row">
+      <div class="practice-toggle-info">
+        <div class="practice-toggle-icon">🎯</div>
+        <div>
+          <div class="practice-toggle-title">Practice Mode</div>
+          <div class="practice-toggle-sub">Full AI scoring — not recorded, doesn't count toward your official attempts. Limited to <strong>2 practice runs</strong>.</div>
+        </div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="practice-mode-toggle" />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+    </div>
+
+    <!-- SIGNAL COMPANY INPUT -->
+    <div class="signal-input-card" id="signal-input-card">
+      <div class="signal-input-left">
+        <div class="signal-logo">📡</div>
+        <div>
+          <div class="signal-input-title">SIGNAL <span class="signal-badge">Strategic Intelligence Score</span></div>
+          <div class="signal-input-sub">Enter your target customer's company name to receive a separate score on how well your presentation aligned to their real strategic priorities. Scored after submission — blind.</div>
+        </div>
+      </div>
+      <input class="field-input" id="target-company" type="text" placeholder="e.g. ExxonMobil, Siemens, Walmart…" style="max-width:260px;" />
+    </div>
+
+    <!-- MANDATORY ASSETS NOTICE -->
+    <div class="mandatory-notice" id="mandatory-notice">
+      <div class="mandatory-notice-title">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Required uploads for this submission
+      </div>
+      <div class="mandatory-chips" id="mandatory-chips"></div>
+    </div>
+
+    <!-- AUDIENCE -->
+    <p class="section-label">Target Audience</p>
+    <div class="audience-card">
+      <div class="field-label">Who is this presentation pitched to? <span class="required-star">*</span></div>
+      <div style="font-size:12px;color:var(--ink-3);margin-top:4px;">Select the specific role the candidate targeted. Claude will score audience alignment against this selection.</div>
+
+      <div class="audience-groups" id="audience-groups"></div>
+
+      <!-- Audience expectations panel — shown after selection -->
+      <div class="audience-expectations" id="audience-expectations" style="display:none;">
+        <div class="audience-exp-header">
+          <span class="audience-exp-icon" id="audience-exp-icon"></span>
+          <div>
+            <div class="audience-exp-title" id="audience-exp-title"></div>
+            <div class="audience-exp-role" id="audience-exp-role"></div>
+          </div>
+        </div>
+        <div class="audience-exp-cols">
+          <div class="audience-exp-col audience-exp-col-green">
+            <div class="audience-exp-col-label">✓ Claude expects to see</div>
+            <ul class="audience-exp-list" id="audience-exp-expects"></ul>
+          </div>
+          <div class="audience-exp-col audience-exp-col-red">
+            <div class="audience-exp-col-label">✗ Avoid — triggers mismatch penalty</div>
+            <ul class="audience-exp-list" id="audience-exp-avoid"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="audience-selected-summary" id="audience-summary">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        <span id="audience-summary-text"></span>
+        <button class="time-guide-btn" id="time-guide-btn" style="display:none; margin-left:8px; padding:4px 10px; font-size:11px;">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Time Guide
+        </button>
+        <button class="audience-clear-btn" id="audience-clear-btn">Clear</button>
+      </div>
+    </div>
+
+    <!-- TIME GUIDE MODAL -->
+    <div class="time-guide-overlay" id="time-guide-overlay" style="display:none;">
+      <div class="time-guide-modal">
+        <div class="time-guide-modal-header">
+          <div>
+            <div class="time-guide-modal-title">Suggested Presentation Time Guide</div>
+            <div class="time-guide-modal-sub" id="time-guide-modal-sub"></div>
+          </div>
+          <button class="time-guide-close" id="time-guide-close">✕</button>
+        </div>
+        <div class="time-guide-sections" id="time-guide-sections"></div>
+        <div class="time-guide-footer">
+          <span>⏱ Total: <strong>20 minutes</strong></span>
+          <span style="color:var(--ink-3)">Times are suggestions — adapt to your audience's pace and questions.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCUMENTS -->
+    <p class="section-label">Documents</p>
+    <div class="upload-row" style="margin-bottom:28px;">
+      <div class="upload-card" id="card-pdf">
+        <div class="upload-meta">Deliverable 01</div>
+        <div class="upload-title">Executive Summary</div>
+        <div class="upload-desc">One-page PDF or PPTX with your customer pitch.</div>
+        <div class="drop-zone" id="drop-pdf">
+          <input type="file" id="input-pdf" accept=".pdf,.pptx,.ppt" />
+          <div class="drop-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+          <div class="drop-text">Drop PDF or PPTX</div>
+          <div class="drop-hint">or click to browse</div>
+        </div>
+        <div class="file-status" id="status-pdf">
+          <span class="file-status-icon"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+          <span class="file-status-name" id="status-pdf-name"></span>
+          <span class="file-status-meta" id="status-pdf-meta"></span>
+          <button class="file-status-clear" id="clear-pdf"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+      </div>
+
+      <div class="upload-card" id="card-pptx">
+        <div class="upload-meta">Deliverable 02</div>
+        <div class="upload-title">Presentation</div>
+        <div class="upload-desc">PPTX slide deck used in your recorded presentation.</div>
+        <div class="drop-zone" id="drop-pptx">
+          <input type="file" id="input-pptx" accept=".pptx,.ppt,.pdf" />
+          <div class="drop-icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+          <div class="drop-text">Drop PPTX or PDF</div>
+          <div class="drop-hint">or click to browse</div>
+        </div>
+        <div class="file-status" id="status-pptx">
+          <span class="file-status-icon"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+          <span class="file-status-name" id="status-pptx-name"></span>
+          <span class="file-status-meta" id="status-pptx-meta"></span>
+          <button class="file-status-clear" id="clear-pptx"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIDEO + VTT -->
+    <p class="section-label">Video Recording</p>
+    <div class="upload-row" style="margin-bottom:28px;">
+      <div class="upload-card video-card optional" id="card-video">
+        <div class="upload-meta">Deliverable 03</div>
+        <div class="upload-title">Recorded Presentation <span class="optional-tag">Optional</span></div>
+        <div class="upload-desc">MP4 from MS Teams. Used for the video preview only — no audio is sent anywhere.</div>
+        <div class="drop-zone" id="drop-video">
+          <input type="file" id="input-video" accept="video/*,.mp4,.webm,.mov,.mkv" />
+          <div class="drop-icon"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
+          <div class="drop-text">Drop video file here</div>
+          <div class="drop-hint">MP4, WebM, MOV · for preview only</div>
+        </div>
+        <div class="file-status" id="status-video">
+          <span class="file-status-icon"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+          <span class="file-status-name" id="status-video-name"></span>
+          <span class="file-status-meta" id="status-video-meta"></span>
+          <button class="file-status-clear" id="clear-video"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="video-preview-wrap" id="video-preview-wrap">
+          <video class="video-preview" id="video-preview" controls></video>
+        </div>
+      </div>
+
+      <div class="upload-card optional" id="card-vtt">
+        <div class="upload-meta">Transcript</div>
+        <div class="upload-title">Teams .vtt File <span class="optional-tag">Optional</span></div>
+        <div class="upload-desc">Teams automatically creates a .vtt subtitle file with every recording. Find it in the meeting chat or your OneDrive recording folder. This is what gets scored for delivery.</div>
+        <div class="drop-zone" id="drop-vtt">
+          <input type="file" id="input-vtt" accept=".vtt,.srt" />
+          <div class="drop-icon"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>
+          <div class="drop-text">Drop .vtt file here</div>
+          <div class="drop-hint">Teams transcript · .vtt or .srt</div>
+        </div>
+        <div class="file-status" id="status-vtt">
+          <span class="file-status-icon"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+          <span class="file-status-name" id="status-vtt-name"></span>
+          <span class="file-status-meta" id="status-vtt-meta"></span>
+          <button class="file-status-clear" id="clear-vtt"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div id="vtt-preview" style="display:none;margin-top:12px;padding:10px 14px;background:var(--surface);border-radius:10px;font-size:12px;color:var(--ink-3);font-family:monospace;max-height:80px;overflow:hidden;line-height:1.5;"></div>
+      </div>
+    </div>
+
+    <!-- Rubric loaded from server, not editable by candidates -->
+
+    <!-- API endpoints — hardcoded to localhost, not shown to users -->
+    <input type="hidden" id="api-transcription" value="" />
+    <input type="hidden" id="api-scoring" value="http://localhost:3000/score" />
+    <input type="hidden" id="api-save" value="http://localhost:3000/results" />
+
+    <!-- SUBMIT -->
+    <div class="submit-row">
+      <button class="btn-score" id="btn-score" disabled>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Score Submission
+      </button>
+    </div>
+
+    <!-- LOADING -->
+    <div class="loading-state" id="loading">
+      <div class="spinner"></div>
+      <div class="loading-title" id="loading-title">Evaluating submission…</div>
+      <div class="loading-sub"   id="loading-sub">This may take a moment for video transcription.</div>
+      <div class="loading-steps">
+        <div class="loading-step" id="step-extract">  <span class="step-dot"></span>Extracting document text</div>
+        <div class="loading-step" id="step-transcribe"><span class="step-dot"></span>Transcribing video audio</div>
+        <div class="loading-step" id="step-delivery"> <span class="step-dot"></span>Analysing delivery signals</div>
+        <div class="loading-step" id="step-score">    <span class="step-dot"></span>Scoring against rubric</div>
+        <div class="loading-step" id="step-save">     <span class="step-dot"></span>Saving result</div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results">
+
+      <div id="demo-notice" class="demo-badge" style="display:none;">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Demo mode — connect API endpoints above for real AI scoring
+      </div>
+
+      <!-- Practice run banner -->
+      <div class="practice-banner" id="practice-banner">
+        🎯 Practice Run — this score is not recorded and does not count toward your attempts.
+      </div>
+
+      <!-- Audience mismatch banner -->
+      <div class="audience-mismatch-banner" id="audience-mismatch-banner" style="display:none;">
+        <div class="audience-mismatch-icon">⚠️</div>
+        <div>
+          <div class="audience-mismatch-title">Audience Mismatch Detected</div>
+          <div class="audience-mismatch-msg" id="audience-mismatch-msg"></div>
+        </div>
+      </div>
+
+      <!-- Certificate row -->
+      <div class="cert-row" id="cert-row">
+        <button class="btn-cert" id="btn-cert">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M8.56 2.75c4.37 6.03 6.02 9.42 8.03 17.72m2.54-15.38c-3.72 4.35-8.94 5.66-16.88 5.85m19.5 1.9c-3.5-.93-6.63-.82-8.94 0-2.58.92-5.01 2.86-7.44 6.32"/></svg>
+          Download Certificate
+        </button>
+      </div>
+
+      <!-- Progress link -->
+      <div class="progress-link-row" id="progress-link-row" style="display:none;">
+        <a class="btn-progress-link" id="progress-link" href="progress.html">
+          <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          View my progress journey
+        </a>
+      </div>
+
+      <!-- Save banner -->
+      <div class="save-banner" id="save-banner">
+        <div class="save-banner-info">
+          <div class="save-banner-icon"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></div>
+          <div>
+            <div class="save-banner-title" id="save-banner-title">Ready to save</div>
+            <div class="save-banner-sub"   id="save-banner-sub">Send this result to your backend for record-keeping.</div>
+          </div>
+        </div>
+        <div class="save-banner-actions">
+          <span class="save-status" id="save-status" style="display:none;"></span>
+          <button class="btn-save" id="btn-save">
+            <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+            Save Result
+          </button>
+        </div>
+      </div>
+
+      <!-- Score rings -->
+      <div class="results-scores" id="scores-row">
+        <div class="score-card score-card-pdf">
+          <div class="score-card-label">Executive Summary</div>
+          <div class="score-number-wrap">
+            <svg class="score-ring" viewBox="0 0 120 120"><circle class="score-ring-track" cx="60" cy="60" r="54"/><circle class="score-ring-fill" id="ring-pdf" cx="60" cy="60" r="54"/></svg>
+            <div class="score-number-label"><span class="score-big" id="num-pdf">—</span><span class="score-pct-label">/ 100</span></div>
+          </div>
+          <div class="score-level" id="level-pdf"></div>
+          <div class="score-card-feedback" id="feedback-pdf"></div>
+        </div>
+        <div class="score-card score-card-pptx">
+          <div class="score-card-label">Presentation Slides</div>
+          <div class="score-number-wrap">
+            <svg class="score-ring" viewBox="0 0 120 120"><circle class="score-ring-track" cx="60" cy="60" r="54"/><circle class="score-ring-fill" id="ring-pptx" cx="60" cy="60" r="54"/></svg>
+            <div class="score-number-label"><span class="score-big" id="num-pptx">—</span><span class="score-pct-label">/ 100</span></div>
+          </div>
+          <div class="score-level" id="level-pptx"></div>
+          <div class="score-card-feedback" id="feedback-pptx"></div>
+        </div>
+        <div class="score-card score-card-video" id="score-card-video" style="display:none;">
+          <div class="score-card-label">Video Presentation</div>
+          <div class="score-number-wrap">
+            <svg class="score-ring" viewBox="0 0 120 120"><circle class="score-ring-track" cx="60" cy="60" r="54"/><circle class="score-ring-fill" id="ring-video" cx="60" cy="60" r="54"/></svg>
+            <div class="score-number-label"><span class="score-big" id="num-video">—</span><span class="score-pct-label">/ 100</span></div>
+          </div>
+          <div class="score-level" id="level-video"></div>
+          <div class="score-card-feedback" id="feedback-video"></div>
+        </div>
+      </div>
+
+      <!-- SIGNAL CARD -->
+      <div class="signal-card" id="signal-card" style="display:none;">
+        <div class="signal-card-header">
+          <div class="signal-card-title-wrap">
+            <span class="signal-card-icon">📡</span>
+            <div>
+              <div class="signal-card-title">SIGNAL Score</div>
+              <div class="signal-card-sub">Strategic Intelligence · Not part of certification</div>
+            </div>
+          </div>
+          <div class="signal-company-name" id="signal-company-display"></div>
+        </div>
+
+        <div id="signal-loading" class="signal-loading">
+          <div class="signal-spinner"></div>
+          Looking up strategic priorities and scoring your alignment…
+        </div>
+
+        <div id="signal-results" style="display:none;">
+          <div class="signal-score-row">
+            <div class="signal-ring-wrap">
+              <svg class="signal-ring" viewBox="0 0 120 120">
+                <circle class="signal-ring-track" cx="60" cy="60" r="54"/>
+                <circle class="signal-ring-fill" id="signal-ring" cx="60" cy="60" r="54"/>
+              </svg>
+              <div class="signal-ring-label">
+                <span class="signal-ring-num" id="signal-score-num">—</span>
+                <span class="signal-ring-unit">/ 100</span>
+              </div>
+            </div>
+            <div>
+              <div class="signal-level" id="signal-level"></div>
+              <div class="signal-summary" id="signal-summary"></div>
+            </div>
+          </div>
+          <div class="signal-priorities" id="signal-priorities"></div>
+        </div>
+      </div>
+
+      <!-- Delivery panel -->
+      <div class="panel-card" id="delivery-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-header-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+          <div><div class="panel-header-title">Delivery Analysis</div><div class="panel-header-sub">Extracted from video recording</div></div>
+        </div>
+        <div class="delivery-grid">
+          <div class="delivery-metric">
+            <div class="dm-top"><div class="dm-label">Speaking Pace</div><div class="dm-badge" id="dm-pace-badge">—</div></div>
+            <div class="dm-value"><span id="dm-pace-val">—</span> <span class="dm-unit">wpm</span></div>
+            <div class="dm-bar"><div class="dm-bar-fill" id="dm-pace-bar" style="width:0%"></div></div>
+            <div class="dm-feedback" id="dm-pace-feedback"></div>
+          </div>
+          <div class="delivery-metric">
+            <div class="dm-top"><div class="dm-label">Pause Frequency</div><div class="dm-badge" id="dm-pause-badge">—</div></div>
+            <div class="dm-value"><span id="dm-pause-val">—</span> <span class="dm-unit">pauses</span></div>
+            <div class="dm-bar"><div class="dm-bar-fill" id="dm-pause-bar" style="width:0%"></div></div>
+            <div class="dm-feedback" id="dm-pause-feedback"></div>
+          </div>
+          <div class="delivery-metric">
+            <div class="dm-top"><div class="dm-label">Filler Words</div><div class="dm-badge" id="dm-filler-badge">—</div></div>
+            <div class="dm-value"><span id="dm-filler-val">—</span> <span class="dm-unit">detected</span></div>
+            <div class="dm-bar"><div class="dm-bar-fill" id="dm-filler-bar" style="width:0%"></div></div>
+            <div class="dm-feedback" id="dm-filler-feedback"></div>
+          </div>
+          <div class="delivery-metric">
+            <div class="dm-top"><div class="dm-label">Section Coverage</div><div class="dm-badge" id="dm-coverage-badge">—</div></div>
+            <div class="dm-value"><span id="dm-coverage-val">—</span> <span class="dm-unit">/ 7 sections</span></div>
+            <div class="dm-bar"><div class="dm-bar-fill" id="dm-coverage-bar" style="width:0%"></div></div>
+            <div class="dm-feedback" id="dm-coverage-feedback"></div>
+          </div>
+        </div>
+        <div class="sections-coverage">
+          <div class="sections-coverage-title">Section Detection</div>
+          <div class="sections-chips" id="sections-chips"></div>
+        </div>
+      </div>
+
+      <!-- Rubric breakdown -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <div class="panel-header-icon"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>
+          <div><div class="panel-header-title">Criterion Breakdown</div><div class="panel-header-sub">Per-dimension scores for each deliverable</div></div>
+        </div>
+        <table class="rubric-table">
+          <thead>
+            <tr>
+              <th>Criterion</th>
+              <th class="num">Weight</th>
+              <th class="num">Summary</th>
+              <th class="num">Slides</th>
+              <th class="num" id="th-video" style="display:none;">Video</th>
+            </tr>
+          </thead>
+          <tbody id="rubric-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Transcript -->
+      <div class="panel-card" id="transcript-section" style="display:none; margin-top:0;">
+        <div class="transcript-header" id="transcript-toggle">
+          <div><div class="panel-header-title">Transcript</div><div class="panel-header-sub">Auto-generated from video audio</div></div>
+          <div class="transcript-toggle-icon" id="transcript-icon"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></div>
+        </div>
+        <div class="transcript-body" id="transcript-body">
+          <pre class="transcript-text" id="transcript-text"></pre>
+        </div>
+      </div>
+
+      <!-- IMPROVEMENT PANEL -->
+      <div class="panel-card" id="improvement-panel" style="display:none;">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:rgba(232,160,0,0.10);color:var(--gold);">
+            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
+          <div>
+            <div class="panel-header-title">How to improve your score</div>
+            <div class="panel-header-sub" id="improvement-sub">Personalised recommendations based on your submission</div>
+          </div>
+        </div>
+        <div id="improvement-body" style="padding:0 22px 20px;"></div>
+      </div>
+
+      <!-- ATTEMPT COUNTER -->
+      <div class="attempt-banner" id="attempt-banner" style="display:none;">
+        <div class="attempt-info">
+          <span class="attempt-icon">🔄</span>
+          <div>
+            <div class="attempt-title" id="attempt-title">Attempts remaining</div>
+            <div class="attempt-sub"   id="attempt-sub"></div>
+          </div>
+        </div>
+        <button class="btn-try-again" id="btn-try-again">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.33"/></svg>
+          Try Again
+        </button>
+      </div>
+
+      <div class="reset-row">
+        <button class="btn-reset" id="btn-reset">Score another submission</button>
+      </div>
+
+    </div><!-- /results -->
+  </div><!-- /content -->
+</main>
+
+<script>
+  // ── AUDIENCE DATA ─────────────────────────────────────────────────────────
+  const AUDIENCE_DATA = {
+    'Strategic / C-Suite': [
+      'Chief Executive Officer (CEO)',
+      'Chief Financial Officer (CFO)',
+      'Chief Operating Officer (COO)',
+      'Chief Information Officer (CIO)',
+      'Chief Technology Officer (CTO)',
+      'Chief Digital Officer (CDO)',
+      'Chief Data Officer',
+      'Chief Human Resources Officer (CHRO)',
+      'Chief Procurement Officer (CPO)',
+      'Chief Supply Chain Officer',
+      'Chief Revenue Officer (CRO)',
+      'Chief Customer Officer',
+    ],
+    'Tactical / Line of Business Leaders': [
+      'VP of Finance', 'VP of Operations', 'VP of IT',
+      'VP of Supply Chain', 'VP of Procurement', 'VP of Sales',
+      'VP of Customer Success', 'VP of Human Resources',
+      'Director of Finance', 'Director of Operations', 'Director of IT',
+      'Director of Supply Chain', 'Director of Procurement',
+      'Program Manager', 'Transformation Lead', 'Business Process Owner',
+    ],
+    'Operational / Execution Roles': [
+      'Finance Manager', 'Accounting Manager', 'Procurement Manager',
+      'Supply Chain Manager', 'Warehouse Manager', 'Manufacturing Manager',
+      'Sales Operations Manager', 'Customer Service Manager',
+      'HR Operations Manager', 'IT Manager', 'System Administrator',
+      'Business Analyst', 'Solution Architect', 'Integration Lead',
+      'Data Analyst', 'Process Analyst', 'End User / Power User',
+    ],
+  };
+
+  const AUDIENCE_EXPECTATIONS = {
+    'Strategic / C-Suite': {
+      icon: '🏛️',
+      headline: 'Boardroom-level language required',
+      expects: [
+        'Business outcomes and measurable ROI — not features or functions',
+        'Competitive risk and strategic positioning',
+        'Vision and transformation narrative tied to company priorities',
+        'Decisions framed at enterprise scale, not departmental level',
+      ],
+      avoid: [
+        'System architecture diagrams or integration specifics',
+        'Step-by-step workflows or operational processes',
+        'Technical jargon, API references, or implementation detail',
+        'Department-level metrics without company-wide context',
+      ],
+    },
+    'Tactical / Line of Business Leaders': {
+      icon: '📊',
+      headline: 'Process impact and decision rationale',
+      expects: [
+        'How AI improves their team\'s specific processes and outcomes',
+        'Department-level metrics — efficiency gains, cost savings, headcount impact',
+        'Decision rationale: why this approach over alternatives',
+        'Clear ownership — who does what, by when',
+      ],
+      avoid: [
+        'Pure C-suite strategy without operational grounding',
+        'Deep technical implementation detail',
+        'Metrics that are too high-level to be actionable for their team',
+      ],
+    },
+    'Operational / Execution Roles': {
+      icon: '⚙️',
+      headline: 'Hands-on detail and workflow specifics',
+      expects: [
+        'Step-by-step workflow changes and day-to-day impact',
+        'System specifics — integrations, data inputs, outputs',
+        'Practical how-to: what changes for them personally',
+        'Concrete examples tied to their daily tasks',
+      ],
+      avoid: [
+        'High-level strategy without operational grounding',
+        'Business case language without practical detail',
+        'Vague transformation narratives without tangible actions',
+      ],
+    },
+  };
+
+  let selectedAudience = null; // { group, role }
+
+  function buildAudienceSelector() {
+    const container = document.getElementById('audience-groups');
+    container.innerHTML = '';
+    Object.entries(AUDIENCE_DATA).forEach(([group, roles]) => {
+      const col = document.createElement('div');
+      col.innerHTML = `<div class="audience-group-label">${group}</div>`;
+      const box = document.createElement('div');
+      box.className = 'audience-group-box';
+      box.id = 'group-box-' + group;
+      const chips = document.createElement('div');
+      chips.className = 'audience-chips';
+      roles.forEach(role => {
+        const chip = document.createElement('div');
+        chip.className = 'audience-chip';
+        chip.dataset.group = group;
+        chip.dataset.role  = role;
+        chip.innerHTML = `<span>${role}</span>`;
+        chip.addEventListener('click', () => selectAudience(group, role));
+        chips.appendChild(chip);
+      });
+      box.appendChild(chips);
+      col.appendChild(box);
+      container.appendChild(col);
+    });
+  }
+
+  function selectAudience(group, role) {
+    // Clear previous selection
+    document.querySelectorAll('.audience-chip').forEach(c => c.classList.remove('selected'));
+    document.querySelectorAll('.audience-group-box').forEach(b => b.classList.remove('active'));
+
+    selectedAudience = { group, role };
+
+    // Highlight selected chip and its group box
+    document.querySelectorAll('.audience-chip').forEach(c => {
+      if (c.dataset.group === group && c.dataset.role === role) c.classList.add('selected');
+    });
+    const box = document.getElementById('group-box-' + group);
+    if (box) box.classList.add('active');
+
+    // Show expectations panel
+    const exp = AUDIENCE_EXPECTATIONS[group];
+    if (exp) {
+      document.getElementById('audience-exp-icon').textContent = exp.icon;
+      document.getElementById('audience-exp-title').textContent = exp.headline;
+      document.getElementById('audience-exp-role').textContent = role + ' · ' + group;
+      const expectsList = document.getElementById('audience-exp-expects');
+      const avoidList = document.getElementById('audience-exp-avoid');
+      expectsList.innerHTML = exp.expects.map(e => `<li>${e}</li>`).join('');
+      avoidList.innerHTML = exp.avoid.map(e => `<li>${e}</li>`).join('');
+      document.getElementById('audience-expectations').style.display = 'block';
+    }
+
+    // Show time guide link
+    document.getElementById('time-guide-btn').style.display = 'inline-flex';
+
+    // Show summary
+    const summary = document.getElementById('audience-summary');
+    document.getElementById('audience-summary-text').innerHTML =
+      `Targeting <strong>${role}</strong> <span style="color:var(--ink-3)">· ${group}</span>`;
+    summary.classList.add('visible');
+
+    updateSubmitBtn();
+  }
+
+  document.getElementById('audience-clear-btn').addEventListener('click', () => {
+    selectedAudience = null;
+    document.querySelectorAll('.audience-chip').forEach(c => c.classList.remove('selected'));
+    document.querySelectorAll('.audience-group-box').forEach(b => b.classList.remove('active'));
+    document.getElementById('audience-summary').classList.remove('visible');
+    document.getElementById('audience-expectations').style.display = 'none';
+    document.getElementById('time-guide-btn').style.display = 'none';
+    updateSubmitBtn();
+  });
+
+  // ── TIME GUIDE ────────────────────────────────────────────────────────────
+
+  const TIME_GUIDE_BASE = [
+    { num:1, name:'Autonomous Enterprise Vision',  desc:'Open with the business case — not the technology. Why transformation, and why now?',
+      times:{ 'Strategic / C-Suite':4, 'Tactical / Line of Business Leaders':3, 'Operational / Execution Roles':2 } },
+    { num:2, name:'Introducing Joule',              desc:'Position Joule as the AI copilot that makes every employee more effective.',
+      times:{ 'Strategic / C-Suite':3, 'Tactical / Line of Business Leaders':3, 'Operational / Execution Roles':3 } },
+    { num:3, name:'SAP Business AI',                desc:'What makes SAP Business AI different — trusted data, enterprise execution, responsible AI.',
+      times:{ 'Strategic / C-Suite':2, 'Tactical / Line of Business Leaders':3, 'Operational / Execution Roles':4 } },
+    { num:4, name:'Joule Studio',                   desc:'When Joule Studio is the right choice — architecture decisions, governance, time-to-value.',
+      times:{ 'Strategic / C-Suite':2, 'Tactical / Line of Business Leaders':3, 'Operational / Execution Roles':4 } },
+    { num:5, name:'Customer Scenario Analysis',     desc:'A real customer scenario tailored to your audience — business challenge, SAP approach, tradeoffs.',
+      times:{ 'Strategic / C-Suite':4, 'Tactical / Line of Business Leaders':4, 'Operational / Execution Roles':3 } },
+    { num:6, name:'Joule Studio Demonstration',     desc:'Build and demonstrate a live business application showing inputs, workflow, and outputs.',
+      times:{ 'Strategic / C-Suite':3, 'Tactical / Line of Business Leaders':3, 'Operational / Execution Roles':3 } },
+    { num:7, name:'Executive Closing Summary',      desc:'End with conviction — strategic value, competitive differentiation, and a clear call to action.',
+      times:{ 'Strategic / C-Suite':2, 'Tactical / Line of Business Leaders':1, 'Operational / Execution Roles':1 }, gold:true },
+  ];
+
+  const TIME_GUIDE_TIPS = {
+    'Strategic / C-Suite': {
+      sub: 'Adjusted for C-Suite — more time on vision, business case, and scenario analysis. Less time on technical detail.',
+      tips: ['Lead with business transformation — skip technical architecture','Spend the most time on why this matters to their competitive position','Keep Joule Studio demo high-level — outcomes over mechanics'],
+    },
+    'Tactical / Line of Business Leaders': {
+      sub: 'Balanced for Line of Business — equal weight across strategy, process impact, and practical demonstration.',
+      tips: ['Connect every section to department-level metrics','Use the scenario analysis to mirror their specific function','Demo should show how their team\'s daily work changes'],
+    },
+    'Operational / Execution Roles': {
+      sub: 'Adjusted for Operational roles — more time on technical detail, demo, and hands-on specifics.',
+      tips: ['Spend less time on vision — get to practical impact quickly','Go deeper on Joule Studio architecture and integration specifics','Demo is the centerpiece — show real workflow changes step by step'],
+    },
+  };
+
+  function showTimeGuide(group, role) {
+    const tips = TIME_GUIDE_TIPS[group] || TIME_GUIDE_TIPS['Tactical / Line of Business Leaders'];
+    document.getElementById('time-guide-modal-sub').textContent =
+      `Targeting ${role} · ${tips.sub}`;
+
+    const container = document.getElementById('time-guide-sections');
+    container.innerHTML = '';
+
+    TIME_GUIDE_BASE.forEach(sec => {
+      const mins = sec.times[group] || sec.times['Tactical / Line of Business Leaders'];
+      const row = document.createElement('div');
+      row.className = 'time-guide-row';
+      row.innerHTML = `
+        <div class="time-guide-num">${sec.num}</div>
+        <div>
+          <div class="time-guide-section-name">${sec.name}</div>
+          <div class="time-guide-section-tip">${sec.desc}</div>
+        </div>
+        <div class="time-guide-time-badge ${sec.gold ? 'gold' : ''}">${mins} min</div>
+      `;
+      container.appendChild(row);
+    });
+
+    document.getElementById('time-guide-overlay').style.display = 'flex';
+  }
+
+  document.getElementById('time-guide-btn').addEventListener('click', () => {
+    if (selectedAudience) showTimeGuide(selectedAudience.group, selectedAudience.role);
+  });
+
+  document.getElementById('time-guide-close').addEventListener('click', () => {
+    document.getElementById('time-guide-overlay').style.display = 'none';
+  });
+
+  document.getElementById('time-guide-overlay').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('time-guide-overlay'))
+      document.getElementById('time-guide-overlay').style.display = 'none';
+  });
+
+  buildAudienceSelector();
+
+  // ── RUBRIC STATE ─────────────────────────────────────────────────────────
+  const DEFAULT_RUBRIC = [
+    { criterion:'Knowledge & Content Accuracy',      weight:15 },
+    { criterion:'Autonomous Enterprise Messaging',    weight:15 },
+    { criterion:'SAP Business AI Positioning',        weight:10 },
+    { criterion:'Joule Positioning',                  weight:10 },
+    { criterion:'Joule Studio Positioning',           weight:10 },
+    { criterion:'Architecture Decisions & Tradeoffs', weight:10 },
+    { criterion:'Customer Scenario Judgment',         weight:10 },
+    { criterion:'Customer Outcome Focus',             weight:10 },
+    { criterion:'Audience Alignment',                 weight: 5 },
+    { criterion:'Executive Communication Skills',     weight: 3 },
+    { criterion:'Executive Summary Quality',          weight: 2 },
+  ];
+
+  const STORAGE_KEY = 'joule_rubric_v1';
+
+  function loadRubric() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch(e) {}
+    return DEFAULT_RUBRIC.map(r => ({ ...r }));
+  }
+
+  function getRubricFromDOM() {
+    return loadRubric();
+  }
+
+  // ── DELIVERY / SECTIONS ──────────────────────────────────────────────────
+  const FILLER_WORDS = ['um','uh','like','you know','sort of','kind of','basically','literally','actually','right','okay so'];
+  const SEVEN_SECTIONS = ['Autonomous Enterprise','Introducing Joule','SAP Business AI','Joule Studio','Customer Scenario','Joule Demo','Closing'];
+  const SECTION_KEYWORDS = {
+    'Autonomous Enterprise': ['autonomous enterprise','autonomous','transformation'],
+    'Introducing Joule':     ['joule','copilot','co-pilot','ai assistant'],
+    'SAP Business AI':       ['sap business ai','business ai','trusted data','responsible ai'],
+    'Joule Studio':          ['joule studio','build','studio'],
+    'Customer Scenario':     ['customer','scenario','use case','example','manufacturing'],
+    'Joule Demo':            ['demo','demonstration','travel request','let me show','built'],
+    'Closing':               ['close','closing','conclusion','competitive','act now'],
+  };
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  // ── FILE STATE ───────────────────────────────────────────────────────────
+  let pdfFile = null, pptxFile = null, videoFile = null, vttFile = null;
+  let lastResultData = null, lastDeliveryStats = null, lastTranscript = null;
+
+  const btnScore = document.getElementById('btn-score');
+  const loading  = document.getElementById('loading');
+  const results  = document.getElementById('results');
+
+  // Candidate fields validation
+  ['candidate-name','candidate-id'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateSubmitBtn);
+  });
+  document.getElementById('experience-level').addEventListener('change', updateSubmitBtn);
+
+  // ── FILE HANDLING ────────────────────────────────────────────────────────
+  ['pdf','pptx','video','vtt'].forEach(key => {
+    const zone  = document.getElementById('drop-' + key);
+    const input = document.getElementById('input-' + key);
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleFile(key, e.dataTransfer.files[0]); });
+    input.addEventListener('change', () => { if (input.files[0]) handleFile(key, input.files[0]); });
+    document.getElementById('clear-' + key).addEventListener('click', () => clearFile(key));
+  });
+
+  const VALID_EXTS = { pdf:/\.(pdf|pptx|ppt)$/i, pptx:/\.(pptx|ppt|pdf)$/i, video:/\.(mp4|webm|mov|mkv|avi|m4v)$/i, vtt:/\.(vtt|srt)$/i };
+
+  function handleFile(key, file) {
+    const card   = document.getElementById('card-' + key);
+    const status = document.getElementById('status-' + key);
+    const nameEl = document.getElementById('status-' + key + '-name');
+    const metaEl = document.getElementById('status-' + key + '-meta');
+    if (!VALID_EXTS[key].test(file.name)) {
+      card.classList.add('has-error'); status.className = 'file-status visible err';
+      nameEl.textContent = 'Unsupported file type'; metaEl.textContent = '';
+      if (key === 'pdf') pdfFile = null; else if (key === 'pptx') pptxFile = null; else videoFile = null;
+    } else {
+      card.classList.remove('has-error'); card.classList.add('has-file');
+      status.className = 'file-status visible ok';
+      nameEl.textContent = file.name; metaEl.textContent = fmtBytes(file.size);
+      if (key === 'pdf') pdfFile = file; else if (key === 'pptx') pptxFile = file;
+      else if (key === 'video') {
+        videoFile = file;
+        const preview = document.getElementById('video-preview');
+        const wrap    = document.getElementById('video-preview-wrap');
+        preview.src = URL.createObjectURL(file);
+        wrap.classList.add('visible');
+      } else if (key === 'vtt') {
+        vttFile = file;
+        // Show a short preview of the transcript text
+        const reader = new FileReader();
+        reader.onload = e => {
+          const preview = document.getElementById('vtt-preview');
+          const lines = e.target.result.split('\n').filter(l => l.trim() && !l.startsWith('WEBVTT') && !l.match(/^\d+$/) && !l.match(/^\d{2}:\d{2}/)).slice(0, 4);
+          preview.textContent = lines.join(' ').slice(0, 200) + '…';
+          preview.style.display = 'block';
+        };
+        reader.readAsText(file);
+      }
+    }
+    updateSubmitBtn();
+  }
+
+  function clearFile(key) {
+    const card  = document.getElementById('card-'   + key);
+    const status= document.getElementById('status-' + key);
+    const input = document.getElementById('input-'  + key);
+    card.classList.remove('has-file','has-error'); status.className = 'file-status'; input.value = '';
+    if (key === 'pdf') pdfFile = null; else if (key === 'pptx') pptxFile = null;
+    else if (key === 'video') {
+      videoFile = null;
+      const wrap = document.getElementById('video-preview-wrap');
+      wrap.classList.remove('visible');
+      const preview = document.getElementById('video-preview');
+      if (preview.src) { URL.revokeObjectURL(preview.src); preview.src = ''; }
+    } else if (key === 'vtt') {
+      vttFile = null;
+      document.getElementById('vtt-preview').style.display = 'none';
+    }
+    updateSubmitBtn();
+  }
+
+  function updateSubmitBtn() {
+    const name  = document.getElementById('candidate-name').value.trim();
+    const id    = document.getElementById('candidate-id').value.trim();
+    const level = document.getElementById('experience-level').value.trim();
+    btnScore.disabled = !(pdfFile && pptxFile && name && id && selectedAudience && level);
+  }
+
+  function fmtBytes(b) { return b < 1048576 ? (b/1024).toFixed(0)+' KB' : (b/1048576).toFixed(1)+' MB'; }
+
+  // ── EXTRACTION ───────────────────────────────────────────────────────────
+  async function extractText(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'pdf') return extractPdf(file);
+    return extractPptx(file);
+  }
+
+  async function extractPdf(file) {
+    const ab  = await file.arrayBuffer();
+    const doc = await pdfjsLib.getDocument({ data: ab }).promise;
+    const parts = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      parts.push(content.items.map(s => s.str).join(' '));
+    }
+    return parts.join('\n\n');
+  }
+
+  async function extractPptx(file) {
+    const ab  = await file.arrayBuffer();
+    const zip = await JSZip.loadAsync(ab);
+    const parts = [];
+    const slideFiles = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort();
+    for (const name of slideFiles) {
+      const xml = await zip.files[name].async('string');
+      parts.push(xml.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim());
+    }
+    return parts.join('\n\n') || '(No slide text extracted)';
+  }
+
+  // ── VTT PARSER ────────────────────────────────────────────────────────────
+  function parseVtt(text) {
+    const lines  = text.replace(/\r\n/g, '\n').split('\n');
+    const segments = [];
+    let i = 0;
+    while (i < lines.length) {
+      // Match timestamp lines: 00:00:01.000 --> 00:00:05.000
+      const tsMatch = lines[i].match(/(\d{1,2}:\d{2}:\d{2}[.,]\d{3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[.,]\d{3})/);
+      if (tsMatch) {
+        const start = tsToSec(tsMatch[1]);
+        const end   = tsToSec(tsMatch[2]);
+        const textLines = [];
+        i++;
+        while (i < lines.length && lines[i].trim() !== '') {
+          // Strip VTT tags like <v Speaker>, <c>, position cues
+          const cleaned = lines[i].replace(/<[^>]+>/g, '').trim();
+          if (cleaned) textLines.push(cleaned);
+          i++;
+        }
+        if (textLines.length) {
+          segments.push({ start, end, text: textLines.join(' '), no_speech_prob: 0 });
+        }
+      } else {
+        i++;
+      }
+    }
+    const fullText = segments.map(s => s.text).join(' ');
+    const duration = segments.length ? segments[segments.length - 1].end : 0;
+    return { duration, text: fullText, segments };
+  }
+
+  function tsToSec(ts) {
+    const clean = ts.replace(',', '.');
+    const parts = clean.split(':').map(Number);
+    if (parts.length === 3) return parts[0]*3600 + parts[1]*60 + parts[2];
+    if (parts.length === 2) return parts[0]*60 + parts[1];
+    return parts[0];
+  }
+
+  async function readVttFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload  = e => resolve(parseVtt(e.target.result));
+      reader.onerror = reject;
+      reader.readAsText(file);
+    });
+  }
+
+  // ── TRANSCRIPTION (now reads VTT instead of calling Whisper) ─────────────
+  async function transcribeVideo() {
+    if (vttFile) return readVttFile(vttFile);
+    return null;
+  }
+
+  function mockTranscript() {
+    const segments = [
+      {id:0,  start:0,   end:18,  text:"Good morning everyone. Today I want to talk about the Autonomous Enterprise and why this is the defining opportunity for SAP customers right now.", no_speech_prob:0.01},
+      {id:1,  start:18,  end:42,  text:"We're seeing a fundamental shift in how businesses operate. Automation alone is no longer enough. Customers need systems that can think, adapt, and act.", no_speech_prob:0.02},
+      {id:2,  start:42,  end:68,  text:"So let's talk about Joule. Joule is SAP's AI copilot — embedded directly in the flow of work across S/4HANA, SuccessFactors, Ariba, and more.", no_speech_prob:0.01},
+      {id:3,  start:68,  end:82,  text:"Um, the key differentiator here is that Joule understands your business context. It doesn't just answer questions, it takes action.", no_speech_prob:0.03},
+      {id:4,  start:85,  end:120, text:"Now, SAP Business AI is actually what makes all of this possible. Three pillars — trusted business data, um, enterprise execution, and responsible AI governance.", no_speech_prob:0.02},
+      {id:5,  start:120, end:168, text:"When I talk to customers, the question that comes up most is: how is this different from just using ChatGPT? And the answer is grounding in your master data.", no_speech_prob:0.01},
+      {id:6,  start:170, end:210, text:"Joule Studio is where developers and business technologists can build custom Joule applications. Think of it as the configurability layer on top of Joule.", no_speech_prob:0.02},
+      {id:7,  start:210, end:245, text:"The key architecture decision is — when do you build versus configure? If you have a standard use case, you use built-in Joule skills. If you have a unique workflow, Joule Studio is the answer.", no_speech_prob:0.01},
+      {id:8,  start:248, end:290, text:"Let me walk you through a customer scenario. Imagine a global manufacturing company struggling with purchase order approval cycles — four days on average.", no_speech_prob:0.02},
+      {id:9,  start:290, end:340, text:"With Joule embedded in Ariba, their procurement team gets intelligent recommendations, automatic flagging of orders that exceed budget thresholds, and one-click approval from mobile.", no_speech_prob:0.01},
+      {id:10, start:342, end:385, text:"Now let me do a quick Joule Studio demo. I've built a travel request assistant. You can see the input fields — destination, dates, purpose. Joule looks up travel policy and flags conflicts.", no_speech_prob:0.01},
+      {id:11, start:385, end:420, text:"The output is a recommendation — approved, conditionally approved, or flagged for review — with a plain-language explanation. This took about three hours to build in Joule Studio.", no_speech_prob:0.02},
+      {id:12, start:422, end:460, text:"So to close — the Autonomous Enterprise is not a destination, it's a direction. SAP gives you the AI foundation, the data, and the tools to start that journey today. Act now.", no_speech_prob:0.01},
+    ];
+    return { duration:460, text:segments.map(s=>s.text).join(' '), segments, _mock:true };
+  }
+
+  // ── DELIVERY ANALYSIS ────────────────────────────────────────────────────
+  function analyseDelivery(transcript) {
+    const { segments, duration, text } = transcript;
+    const words = text.split(/\s+/).filter(Boolean);
+    const wpmOverall = Math.round(words.length / (duration / 60));
+    let pauseCount = 0, longPauseCount = 0;
+    for (let i = 1; i < segments.length; i++) {
+      const gap = segments[i].start - segments[i-1].end;
+      if (gap > 1.5) pauseCount++;
+      if (gap > 4)   longPauseCount++;
+    }
+    const lowerText = text.toLowerCase();
+    let fillerCount = 0; const foundFillers = [];
+    FILLER_WORDS.forEach(fw => {
+      const m = (lowerText.match(new RegExp('\\b' + fw + '\\b','gi')) || []);
+      if (m.length) { fillerCount += m.length; foundFillers.push(fw); }
+    });
+    const sectionsDetected = {};
+    SEVEN_SECTIONS.forEach(sec => {
+      sectionsDetected[sec] = (SECTION_KEYWORDS[sec]||[]).some(kw => lowerText.includes(kw));
+    });
+    const coveredCount = Object.values(sectionsDetected).filter(Boolean).length;
+    return { duration_seconds:Math.round(duration), wpm_overall:wpmOverall, pause_count:pauseCount, long_pause_count:longPauseCount, filler_count:fillerCount, filler_words:foundFillers, sections_detected:sectionsDetected, sections_coverage_pct:Math.round(coveredCount/SEVEN_SECTIONS.length*100), covered_count:coveredCount };
+  }
+
+  // ── PRACTICE MODE ────────────────────────────────────────────────────────
+  let isPracticeMode = false;
+  document.getElementById('practice-mode-toggle').addEventListener('change', async function() {
+    isPracticeMode = this.checked;
+    document.getElementById('practice-toggle-row').classList.toggle('active', isPracticeMode);
+    document.getElementById('btn-score').innerHTML = isPracticeMode
+      ? '<svg viewBox="0 0 24 24" style="width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Run Practice Score'
+      : '<svg viewBox="0 0 24 24" style="width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Score Submission';
+
+    // Show live practice count when toggled on
+    if (isPracticeMode) {
+      const id = document.getElementById('candidate-id').value.trim();
+      if (id) {
+        const data = await checkPracticeAttempts(id);
+        if (data) {
+          const subEl = document.querySelector('.practice-toggle-sub');
+          if (data.locked) {
+            subEl.innerHTML = '⛔ You have used all <strong>' + data.max_practice + '</strong> practice runs. Switch to official submission.';
+            this.checked = false; isPracticeMode = false;
+            document.getElementById('practice-toggle-row').classList.remove('active');
+            document.getElementById('btn-score').innerHTML = '<svg viewBox="0 0 24 24" style="width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Score Submission';
+          } else {
+            subEl.innerHTML = 'Full AI scoring — not recorded. <strong>' + data.remaining + ' of ' + data.max_practice + ' practice runs remaining.</strong>';
+          }
+        }
+      }
+    }
+  });
+
+  // ── PRE-LEARNING COURSE MAP ───────────────────────────────────────────────
+  const COURSE_MAP = {
+    'Autonomous Enterprise Messaging':   { id:'LSC_152189', name:'Introducing Autonomous Enterprise' },
+    'Knowledge & Content Accuracy':      { id:'LSC_152189', name:'Introducing Autonomous Enterprise' },
+    'Joule Positioning':                 { id:'LSC_151496', name:'Introducing Joule' },
+    'SAP Business AI Positioning':       { id:'LSC_166000', name:'Positioning SAP Business AI Platform' },
+    'Joule Studio Positioning':          { id:'LSC_144281', name:'Introducing Joule Studio in SAP Build' },
+    'Architecture Decisions & Tradeoffs':{ id:'LSC_144281', name:'Building Your First Joule Studio Application' },
+    'Customer Scenario Judgment':        { id:'SER_00013142', name:'Creating a Value Mindset' },
+    'Customer Outcome Focus':            { id:'SER_00013142', name:'Creating a Value Mindset' },
+    'Executive Communication Skills':    { id:'LSC_152189', name:'SAP AI Customer Success Stories' },
+  };
+
+  // ── CERTIFICATE GENERATOR ─────────────────────────────────────────────────
+  function generateCertificate(candidateName, level, score, dateStr) {
+    const canvas = document.createElement('canvas');
+    canvas.width  = 1200;
+    canvas.height = 850;
+    const ctx = canvas.getContext('2d');
+
+    // Background gradient
+    const bg = ctx.createLinearGradient(0, 0, 1200, 850);
+    bg.addColorStop(0,   '#07093A');
+    bg.addColorStop(0.5, '#0D0B4A');
+    bg.addColorStop(1,   '#1A0A38');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1200, 850);
+
+    // Subtle radial glow
+    const glow = ctx.createRadialGradient(600, 300, 0, 600, 300, 500);
+    glow.addColorStop(0,   'rgba(26,58,232,0.15)');
+    glow.addColorStop(1,   'transparent');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 1200, 850);
+
+    // Border
+    ctx.strokeStyle = 'rgba(75,94,245,0.4)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(30, 30, 1140, 790);
+    ctx.strokeStyle = 'rgba(75,94,245,0.15)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(40, 40, 1120, 770);
+
+    // Load gem image then draw rest
+    const gem = new Image();
+    gem.onload = () => {
+      // Gem
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(gem, 490, 60, 220, 82);
+      ctx.globalAlpha = 1;
+
+      // Eyebrow
+      ctx.fillStyle = 'rgba(232,160,0,0.85)';
+      ctx.font = '600 14px Inter, sans-serif';
+      ctx.letterSpacing = '0.15em';
+      ctx.textAlign = 'center';
+      ctx.fillText('SAP JOULE ADVISOR CERTIFICATION', 600, 190);
+
+      // Divider
+      const div = ctx.createLinearGradient(300, 0, 900, 0);
+      div.addColorStop(0,   'transparent');
+      div.addColorStop(0.5, 'rgba(75,94,245,0.6)');
+      div.addColorStop(1,   'transparent');
+      ctx.strokeStyle = div;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(300, 205); ctx.lineTo(900, 205); ctx.stroke();
+
+      // "This certifies that"
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.font = '300 18px Inter, sans-serif';
+      ctx.fillText('This certifies that', 600, 260);
+
+      // Candidate name
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 ${candidateName.length > 22 ? 52 : 64}px Inter, sans-serif`;
+      ctx.fillText(candidateName, 600, 345);
+
+      // "has achieved"
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.font = '300 18px Inter, sans-serif';
+      ctx.fillText('has achieved the level of', 600, 395);
+
+      // Level
+      const levelColors = { Gold:'#E8A000', Silver:'#C8C8D8', Bronze:'#CD7F32' };
+      const levelEmojis = { Gold:'🥇', Silver:'🥈', Bronze:'🥉' };
+      const pureLevel   = level.replace(/🥇|🥈|🥉/g,'').trim().replace(' Advisor','').trim();
+      ctx.fillStyle = levelColors[pureLevel] || '#FFFFFF';
+      ctx.font = '800 72px Inter, sans-serif';
+      ctx.fillText((levelEmojis[pureLevel]||'') + ' ' + pureLevel + ' Advisor', 600, 480);
+
+      // Score pill
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.beginPath();
+      ctx.roundRect(490, 505, 220, 46, 23);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText(`Score: ${score}%  ·  ${dateStr}`, 600, 534);
+
+      // Bottom divider
+      ctx.strokeStyle = div;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(300, 600); ctx.lineTo(900, 600); ctx.stroke();
+
+      // Issued by
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.font = '400 14px Inter, sans-serif';
+      ctx.fillText('AI-assessed and issued by Coach Prez · SAP Joule Advisor Program', 600, 640);
+
+      // Watermark gem
+      ctx.globalAlpha = 0.04;
+      ctx.drawImage(gem, 350, 200, 500, 186);
+      ctx.globalAlpha = 1;
+
+      // Download
+      canvas.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href     = URL.createObjectURL(blob);
+        a.download = `Coach-Prez-Certificate-${candidateName.replace(/\s+/g,'-')}.png`;
+        a.click();
+      }, 'image/png');
+    };
+    gem.src = 'Joule-gem.png';
+  }
+
+  document.getElementById('btn-cert').addEventListener('click', () => {
+    if (!lastResultData) return;
+    const name  = document.getElementById('candidate-name').value.trim() || 'Candidate';
+    const score = Math.round((lastResultData.pdf_score + lastResultData.pptx_score + (lastResultData.video_score ?? lastResultData.pptx_score)) / (lastResultData.video_score != null ? 3 : 2));
+    const lv    = levelLabel(score);
+    const date  = new Date().toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
+    generateCertificate(name, lv.label, score, date);
+  });
+
+  // ── SIGNAL SCORING ────────────────────────────────────────────────────────
+  async function runSignal(pdfText, pptxText, transcriptText) {
+    const company = document.getElementById('target-company').value.trim();
+    if (!company) return;
+
+    const card = document.getElementById('signal-card');
+    card.style.display = 'block';
+    document.getElementById('signal-company-display').textContent = company;
+    document.getElementById('signal-loading').style.display = 'flex';
+    document.getElementById('signal-results').style.display  = 'none';
+
+    try {
+      const res  = await fetch('http://localhost:3000/signal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company,
+          pdf_text:   pdfText,
+          pptx_text:  pptxText,
+          transcript: transcriptText || null,
+        }),
+      });
+      const data = await res.json();
+      renderSignal(data);
+    } catch(err) {
+      document.getElementById('signal-loading').textContent = '⚠️ Could not generate SIGNAL score — ' + err.message;
+    }
+  }
+
+  function renderSignal(data) {
+    document.getElementById('signal-loading').style.display  = 'none';
+    document.getElementById('signal-results').style.display = 'block';
+
+    const score = data.signal_score ?? 0;
+    document.getElementById('signal-score-num').textContent = score;
+
+    // Animate ring
+    const ring = document.getElementById('signal-ring');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      ring.style.strokeDashoffset = 339.3 * (1 - score / 100);
+    }));
+
+    // Level
+    const lvEl = document.getElementById('signal-level');
+    if (score >= 80) {
+      lvEl.textContent = '🎯 On Target'; lvEl.className = 'signal-level on-target';
+    } else if (score >= 50) {
+      lvEl.textContent = '📡 Partial Signal'; lvEl.className = 'signal-level partial';
+    } else {
+      lvEl.textContent = '📻 Off Frequency'; lvEl.className = 'signal-level off-freq';
+    }
+
+    document.getElementById('signal-summary').textContent = data.summary || '';
+
+    // Priorities
+    const container = document.getElementById('signal-priorities');
+    container.innerHTML = (data.priorities || []).map(p => {
+      const s   = p.score ?? 0;
+      const cls = s >= 70 ? 'high' : s >= 40 ? 'mid' : 'low';
+      const icon = s >= 70 ? '✅' : s >= 40 ? '⚠️' : '❌';
+      return `<div class="signal-priority">
+        <span class="signal-priority-icon">${icon}</span>
+        <div>
+          <div class="signal-priority-name">${p.priority}</div>
+          <div class="signal-priority-note">${p.note || ''}</div>
+        </div>
+        <div class="signal-priority-score ${cls}">${s}</div>
+      </div>`;
+    }).join('');
+
+    card.scrollIntoView && document.getElementById('signal-card').scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
+
+  // ── SCORING API ──────────────────────────────────────────────────────────
+  async function callScoringApi(pdfText, pptxText, transcript, deliveryStats, rubric) {
+    const url = document.getElementById('api-scoring').value.trim();
+    if (!url) return mockScoring(pdfText, pptxText, deliveryStats, rubric);
+    const body = {
+      pdf_text: pdfText, pptx_text: pptxText,
+      candidate_id:     document.getElementById('candidate-id').value.trim(),
+      candidate_name:   document.getElementById('candidate-name').value.trim(),
+      candidate_team:   document.getElementById('candidate-team').value.trim(),
+      experience_level: document.getElementById('experience-level').value.trim(),
+      target_audience_role:  selectedAudience ? selectedAudience.role  : null,
+      target_audience_group: selectedAudience ? selectedAudience.group : null,
+      is_practice: isPracticeMode,
+      rubric: rubric.map(r => ({ criterion: r.criterion, weight: r.weight })),
+    };
+    if (transcript)   body.transcript      = transcript.text;
+    if (deliveryStats) body.delivery_stats = deliveryStats;
+    const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    if (!res.ok) throw new Error('Scoring API returned ' + res.status);
+    return res.json();
+  }
+
+  function mockScoring(pdfText, pptxText, deliveryStats, rubric) {
+    const seed = ((pdfText||'').length + (pptxText||'').length) % 17;
+    const base = 78 + seed;
+    const MOCK_FB = [
+      'Content is largely accurate; a few Joule Studio pricing claims could be tightened.',
+      'Autonomous Enterprise narrative is present but could open with the business imperative more boldly.',
+      'SAP Business AI differentiation is explained but generic — add the "trusted data" angle.',
+      'Joule is positioned well as a copilot; tie it more explicitly to employee experience uplift.',
+      'Joule Studio is mentioned — include an architecture decision tree to sharpen the "when to use" message.',
+      'Architecture tradeoffs are touched on; build-vs-configure-vs-buy comparison would strengthen this.',
+      'Scenario is realistic; consider naming the customer persona more specifically (CFO vs. IT director).',
+      'Outcome focus is solid; add quantified benchmarks (time saved, error reduction) where possible.',
+      'Audience calibration is good for executive level; tactical slide could be simplified further.',
+      'Communication is clear; pacing in the closing minute could be more deliberate and conviction-led.',
+      'Executive summary is well-structured; tighten "next steps" to a single, clear call to action.',
+    ];
+    const rubricResults = rubric.map((r, i) => {
+      const v  = Math.min(100, Math.max(55, base + ((i*7+seed)%18) - 4));
+      return {
+        criterion:   r.criterion, weight: r.weight,
+        pdf_score:   Math.min(100, v + ((i%3)-1)*4),
+        pptx_score:  Math.min(100, v + ((i%4)-2)*3),
+        video_score: deliveryStats ? Math.min(100, v + ((i%5)-2)*3) : null,
+        feedback:    MOCK_FB[i % MOCK_FB.length],
+      };
+    });
+    const pdf_score  = Math.round(rubricResults.reduce((s,r)=>s+r.pdf_score *r.weight/100,0));
+    const pptx_score = Math.round(rubricResults.reduce((s,r)=>s+r.pptx_score*r.weight/100,0));
+    const video_score = deliveryStats ? Math.round(rubricResults.reduce((s,r)=>s+(r.video_score||0)*r.weight/100,0)) : null;
+    const delivery = deliveryStats ? buildDeliveryScores(deliveryStats) : null;
+    return {
+      pdf_score, pptx_score, video_score, rubric: rubricResults, delivery,
+      audience_mismatch: false,
+      audience_mismatch_feedback: null,
+      pdf_feedback:   'This is a demo score. The summary covers core topics but would benefit from tighter outcome-to-value linkage.',
+      pptx_feedback:  'This is a demo score. The slide structure is strong; the Joule Studio section could expand architecture decision criteria.',
+      video_feedback: deliveryStats ? 'This is a demo score. Delivery is generally clear. Focus on reducing filler words and signposting each of the seven sections.' : null,
+      _demo: true,
+    };
+  }
+
+  function buildDeliveryScores(stats) {
+    const wpm = stats.wpm_overall;
+    const paceScore = wpm<90?55:wpm<110?72:wpm<120?84:wpm<=160?96:wpm<=180?80:60;
+    const paceFeedback = wpm<110?'Your pace is slower than ideal — try to maintain 130–150 wpm to hold executive attention.':wpm>175?'You\'re speaking quite fast. Slow down slightly to let key points land.':'Good pace — you\'re in the ideal range for executive presentations.';
+    const pauseScore = stats.long_pause_count<=1?92:stats.long_pause_count<=3?78:60;
+    const pauseFeedback = stats.long_pause_count<=1?'Minimal long pauses — your delivery flows naturally.':stats.long_pause_count<=3?'A few long pauses detected. Reduce unplanned silences between sections.':'Several extended pauses detected. Practise transitions to maintain momentum.';
+    const fillerScore = stats.filler_count<5?94:stats.filler_count<=10?78:stats.filler_count<=20?60:45;
+    const fillerFeedback = stats.filler_count<5?'Excellent — very few filler words detected.':stats.filler_count<=10?stats.filler_count+' filler words detected. Small improvement here will polish your delivery.':stats.filler_count+' filler words detected ('+stats.filler_words.slice(0,3).join(', ')+'…). Record yourself to build awareness.';
+    const coverageScore = Math.round(stats.sections_coverage_pct*0.96);
+    const coverageFeedback = stats.covered_count===7?'All seven required sections were detected in your presentation.':stats.covered_count+'/7 sections detected. Missing sections lower your rubric scores — ensure each is explicitly addressed.';
+    return { pace_score:paceScore, pace_feedback:paceFeedback, pause_score:pauseScore, pause_feedback:pauseFeedback, filler_score:fillerScore, filler_feedback:fillerFeedback, coverage_score:coverageScore, coverage_feedback:coverageFeedback };
+  }
+
+  // ── SAVE API ─────────────────────────────────────────────────────────────
+  async function saveResult(data, deliveryStats, rubric) {
+    const url = document.getElementById('api-save').value.trim();
+    if (!url) throw new Error('No save endpoint configured. Add one in API Configuration above.');
+    const overallScore = Math.round((data.pdf_score + data.pptx_score + (data.video_score ?? data.pptx_score)) / (data.video_score != null ? 3 : 2));
+    const lv = levelLabel(overallScore);
+    const record = {
+      candidate_name:   document.getElementById('candidate-name').value.trim(),
+      candidate_id:     document.getElementById('candidate-id').value.trim(),
+      experience_level: document.getElementById('experience-level').value.trim(),
+      scored_at:        new Date().toISOString(),
+      pdf_score:       data.pdf_score,
+      pptx_score:      data.pptx_score,
+      video_score:     data.video_score ?? null,
+      overall_score:   overallScore,
+      level:           lv.label.replace(/^[^\s]+\s/, ''), // strip emoji
+      rubric:          data.rubric,
+      delivery:        data.delivery ?? null,
+      pdf_feedback:    data.pdf_feedback,
+      pptx_feedback:   data.pptx_feedback,
+      video_feedback:  data.video_feedback ?? null,
+      has_video:       data.video_score != null,
+    };
+    const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(record) });
+    if (!res.ok) throw new Error('Save API returned ' + res.status);
+    return res.json();
+  }
+
+  // ── STEP HELPER ──────────────────────────────────────────────────────────
+  function setStep(id, state) {
+    const el = document.getElementById(id);
+    el.classList.remove('active','done');
+    if (state) el.classList.add(state);
+  }
+
+  // ── LEVEL ────────────────────────────────────────────────────────────────
+  function levelLabel(score) {
+    if (score >= 95) return { label:'🥇 Gold Advisor',   cls:'level-gold-badge' };
+    if (score >= 90) return { label:'🥈 Silver Advisor', cls:'level-silver-badge' };
+    if (score >= 80) return { label:'🥉 Bronze Advisor', cls:'level-bronze-badge' };
+    return { label:'Below Passing', cls:'level-below-badge' };
+  }
+
+  function badgeClass(s) { return s>=85?'good':s>=65?'warn':'bad'; }
+
+  // ── RENDER ───────────────────────────────────────────────────────────────
+  function animateRing(id, score) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const offset = 339.3 * (1 - score/100);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.strokeDashoffset = offset; }));
+  }
+  function animateBar(id, pct) {
+    const el = document.getElementById(id);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.width = pct+'%'; }));
+  }
+
+  function renderResults(data, deliveryStats, transcript) {
+    document.getElementById('demo-notice').style.display = data._demo ? 'inline-flex' : 'none';
+
+    // Practice mode indicators
+    const practiceRun = data._practice || isPracticeMode;
+    document.getElementById('practice-banner').classList.toggle('visible', practiceRun);
+    document.getElementById('save-banner').style.display = practiceRun ? 'none' : '';
+
+    // Audience mismatch banner
+    const mismatchBanner = document.getElementById('audience-mismatch-banner');
+    const mismatchMsg = document.getElementById('audience-mismatch-msg');
+    if (data.audience_mismatch && data.audience_mismatch_feedback) {
+      const penalty = data._mismatch_penalty_applied ? ` A ${data._mismatch_penalty_applied}-point penalty has been applied to your scores.` : '';
+      mismatchMsg.textContent = data.audience_mismatch_feedback + penalty;
+      mismatchBanner.classList.add('visible');
+      mismatchBanner.style.display = 'flex';
+    } else {
+      mismatchBanner.classList.remove('visible');
+      mismatchBanner.style.display = 'none';
+    }
+
+    const hasVideo = data.video_score != null;
+    document.getElementById('scores-row').className = 'results-scores ' + (hasVideo ? 'three-up' : 'two-up');
+
+    ['pdf','pptx'].forEach(key => {
+      document.getElementById('num-'+key).textContent = data[key+'_score'];
+      document.getElementById('feedback-'+key).textContent = data[key+'_feedback'] || '';
+      const lv = levelLabel(data[key+'_score']);
+      const el = document.getElementById('level-'+key);
+      el.textContent = lv.label; el.className = 'score-level '+lv.cls;
+      animateRing('ring-'+key, data[key+'_score']);
+    });
+
+    if (hasVideo) {
+      document.getElementById('score-card-video').style.display = 'block';
+      document.getElementById('num-video').textContent = data.video_score;
+      document.getElementById('feedback-video').textContent = data.video_feedback || '';
+      const lv = levelLabel(data.video_score);
+      const el = document.getElementById('level-video');
+      el.textContent = lv.label; el.className = 'score-level '+lv.cls;
+      animateRing('ring-video', data.video_score);
+    }
+
+    // Save banner
+    const candidateName = document.getElementById('candidate-name').value.trim();
+    document.getElementById('save-banner-title').textContent = 'Save result for ' + candidateName;
+    document.getElementById('save-banner-sub').textContent   = 'Sends the full scored record to your save endpoint.';
+    document.getElementById('save-status').style.display = 'none';
+    document.getElementById('btn-save').disabled = false;
+
+    // Delivery
+    if (hasVideo && data.delivery && deliveryStats) {
+      document.getElementById('delivery-panel').style.display = 'block';
+      document.getElementById('th-video').style.display = '';
+      const d = data.delivery;
+      [
+        ['pace',     deliveryStats.wpm_overall,  d.pace_score,     d.pace_feedback,     deliveryStats.wpm_overall/200*100],
+        ['pause',    deliveryStats.pause_count,   d.pause_score,    d.pause_feedback,    d.pause_score],
+        ['filler',   deliveryStats.filler_count,  d.filler_score,   d.filler_feedback,   d.filler_score],
+        ['coverage', deliveryStats.covered_count, d.coverage_score, d.coverage_feedback, deliveryStats.sections_coverage_pct],
+      ].forEach(([key, val, score, feedback, barPct]) => {
+        document.getElementById('dm-'+key+'-val').textContent = val;
+        document.getElementById('dm-'+key+'-feedback').textContent = feedback;
+        const badge = document.getElementById('dm-'+key+'-badge');
+        badge.textContent = score>=85?'Good':score>=65?'Fair':'Improve';
+        badge.className = 'dm-badge '+badgeClass(score);
+        animateBar('dm-'+key+'-bar', Math.min(100, barPct));
+      });
+      const chips = document.getElementById('sections-chips');
+      chips.innerHTML = '';
+      SEVEN_SECTIONS.forEach(sec => {
+        const found = deliveryStats.sections_detected[sec];
+        const chip = document.createElement('div');
+        chip.className = 'section-chip '+(found?'found':'missing');
+        chip.innerHTML = found
+          ? '<svg viewBox="0 0 12 12"><path d="M2 6l3 3 5-5"/></svg>'+sec
+          : '<svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg>'+sec;
+        chips.appendChild(chip);
+      });
+    }
+
+    // Rubric table
+    const tbody = document.getElementById('rubric-tbody');
+    tbody.innerHTML = '';
+    (data.rubric||[]).forEach(r => {
+      const videoCell = hasVideo
+        ? `<td class="num"><div class="mini-score"><span class="mini-score-num">${r.video_score??'—'}</span>${r.video_score!=null?`<div class="mini-bar"><div class="mini-bar-fill video" style="width:0%" data-target="${r.video_score}%"></div></div>`:''}</div></td>`
+        : '';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><div class="rubric-criterion">${r.criterion}</div><div class="rubric-feedback">${r.feedback||''}</div></td>
+        <td class="num"><span class="weight-badge">${r.weight}%</span></td>
+        <td class="num"><div class="mini-score"><span class="mini-score-num">${r.pdf_score}</span><div class="mini-bar"><div class="mini-bar-fill" style="width:0%" data-target="${r.pdf_score}%"></div></div></div></td>
+        <td class="num"><div class="mini-score"><span class="mini-score-num">${r.pptx_score}</span><div class="mini-bar"><div class="mini-bar-fill pptx" style="width:0%" data-target="${r.pptx_score}%"></div></div></div></td>
+        ${videoCell}`;
+      tbody.appendChild(tr);
+    });
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      tbody.querySelectorAll('[data-target]').forEach(el=>{ el.style.width=el.dataset.target; });
+    }));
+
+    // Transcript
+    if (transcript) {
+      document.getElementById('transcript-section').style.display = 'block';
+      document.getElementById('transcript-text').textContent = transcript.text||'';
+    }
+
+    // Certificate + progress
+    const overallScore = Math.round((data.pdf_score + data.pptx_score + (data.video_score ?? data.pptx_score)) / (data.video_score != null ? 3 : 2));
+    const passed = overallScore >= 80;
+    document.getElementById('cert-row').classList.toggle('visible', passed && !isPracticeMode);
+    const progressLinkRow = document.getElementById('progress-link-row');
+    const candidateId = document.getElementById('candidate-id').value.trim();
+    if (candidateId) {
+      document.getElementById('progress-link').href = `progress.html?id=${encodeURIComponent(candidateId)}`;
+      progressLinkRow.style.display = 'block';
+    }
+
+    results.classList.add('visible');
+    results.scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+
+  // ── SAVE BUTTON ──────────────────────────────────────────────────────────
+  document.getElementById('btn-save').addEventListener('click', async () => {
+    const btn    = document.getElementById('btn-save');
+    const status = document.getElementById('save-status');
+    btn.disabled = true;
+    status.style.display = 'none';
+    try {
+      const resp = await saveResult(lastResultData, lastDeliveryStats, getRubricFromDOM());
+      status.textContent = '✓ Saved' + (resp.id ? ' · ID ' + resp.id : '');
+      status.className   = 'save-status ok';
+      status.style.display = 'inline-block';
+      document.getElementById('save-banner-sub').textContent = 'Result saved successfully.';
+    } catch(err) {
+      status.textContent = '✗ ' + err.message;
+      status.className   = 'save-status err';
+      status.style.display = 'inline-block';
+      btn.disabled = false;
+    }
+  });
+
+  // ── TRANSCRIPT TOGGLE ────────────────────────────────────────────────────
+  document.getElementById('transcript-toggle').addEventListener('click', () => {
+    const body = document.getElementById('transcript-body');
+    const icon = document.getElementById('transcript-icon');
+    icon.classList.toggle('open', body.classList.toggle('open'));
+  });
+
+  // ── ATTEMPT & SETTINGS ───────────────────────────────────────────────────
+  let appSettings = { max_attempts: 3, max_practice: 2, mandatory: ['pdf','pptx'], optional: ['video','vtt'] };
+
+  async function loadSettings() {
+    try {
+      const res  = await fetch('http://localhost:3000/settings');
+      const data = await res.json();
+      appSettings = { ...appSettings, ...data };
+    } catch { /* use defaults */ }
+    renderMandatoryNotice();
+  }
+
+  function renderMandatoryNotice() {
+    const notice = document.getElementById('mandatory-notice');
+    const chips  = document.getElementById('mandatory-chips');
+    const labels = { pdf:'Executive Summary (PDF/PPTX)', pptx:'Presentation (PPTX/PDF)', video:'Video Recording', vtt:'Teams Transcript (.vtt)' };
+    chips.innerHTML = '';
+    ['pdf','pptx','video','vtt'].forEach(key => {
+      const required = appSettings.mandatory.includes(key);
+      const chip = document.createElement('span');
+      chip.className = 'mandatory-chip ' + (required ? 'required' : 'optional');
+      chip.textContent = (required ? '✓ Required: ' : 'Optional: ') + labels[key];
+      chips.appendChild(chip);
+    });
+    notice.classList.add('visible');
+  }
+
+  async function checkAttempts(candidateId) {
+    try {
+      const res  = await fetch('http://localhost:3000/attempts/' + encodeURIComponent(candidateId));
+      const data = await res.json();
+      return data;
+    } catch { return null; }
+  }
+
+  async function checkPracticeAttempts(candidateId) {
+    try {
+      const res  = await fetch('http://localhost:3000/practice-attempts/' + encodeURIComponent(candidateId));
+      const data = await res.json();
+      return data; // { practice_used, max_practice, remaining, locked }
+    } catch { return null; }
+  }
+
+  function renderAttemptBanner(attemptsData, afterScore) {
+    if (!attemptsData) return;
+    const banner = document.getElementById('attempt-banner');
+    const title  = document.getElementById('attempt-title');
+    const sub    = document.getElementById('attempt-sub');
+    const tryBtn = document.getElementById('btn-try-again');
+    const { attempts_used, max_attempts, remaining, locked } = attemptsData;
+
+    banner.style.display = 'flex';
+    banner.classList.toggle('locked', locked);
+
+    // Dots
+    let dotsHtml = '<div class="attempt-dots">';
+    for (let i = 0; i < max_attempts; i++) {
+      const cls = i < attempts_used ? (locked && i === attempts_used-1 ? 'locked' : 'used') : '';
+      dotsHtml += `<div class="attempt-dot ${cls}"></div>`;
+    }
+    dotsHtml += '</div>';
+
+    if (locked) {
+      title.innerHTML = '⛔ Maximum attempts reached ' + dotsHtml;
+      sub.textContent  = `You have used all ${max_attempts} attempts. Contact your administrator if you need a reset.`;
+      tryBtn.style.display = 'none';
+    } else {
+      title.innerHTML = `Attempt ${attempts_used} of ${max_attempts} used ` + dotsHtml;
+      sub.textContent  = `${remaining} attempt${remaining !== 1 ? 's' : ''} remaining before this submission is locked.`;
+      tryBtn.style.display = afterScore ? 'flex' : 'none';
+    }
+  }
+
+  // ── IMPROVEMENT PANEL ─────────────────────────────────────────────────────
+  async function generateImprovements(data) {
+    const panel = document.getElementById('improvement-panel');
+    const body  = document.getElementById('improvement-body');
+    const sub   = document.getElementById('improvement-sub');
+    panel.style.display = 'block';
+
+    const overallScore = Math.round((data.pdf_score + data.pptx_score + (data.video_score ?? data.pptx_score)) / (data.video_score != null ? 3 : 2));
+    if (overallScore >= 95) {
+      sub.textContent = 'Outstanding submission — Gold Advisor level achieved!';
+      body.innerHTML  = '<div style="padding:24px;text-align:center;font-size:32px">🥇</div><div style="padding:0 22px 20px;text-align:center;font-size:14px;color:var(--ink-2)">You scored Gold Advisor. Nothing critical to improve — focus on polishing delivery consistency for future presentations.</div>';
+      return;
+    }
+
+    // Show loading
+    body.innerHTML = '<div class="improvement-loading"><div class="improvement-spinner"></div>Generating personalised recommendations…</div>';
+
+    try {
+      const res = await fetch('http://localhost:3000/improve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scores: data,
+          candidate_name: document.getElementById('candidate-name').value.trim(),
+          target_audience: selectedAudience,
+        }),
+      });
+      const tips = await res.json();
+      renderImprovements(tips.improvements, overallScore, data);
+    } catch {
+      // Fallback: compute top 3 weak criteria client-side
+      const rubric = data.rubric || [];
+      const scored = rubric.map(r => {
+        const avg = data.video_score != null
+          ? Math.round((r.pdf_score + r.pptx_score + (r.video_score||0)) / 3)
+          : Math.round((r.pdf_score + r.pptx_score) / 2);
+        return { criterion: r.criterion, weight: r.weight, avg, gap: 100 - avg, feedback: r.feedback };
+      }).sort((a,b) => (b.gap * b.weight) - (a.gap * a.weight)).slice(0, 4);
+
+      renderImprovements(scored.map(r => ({
+        criterion: r.criterion,
+        current_score: r.avg,
+        priority: r.gap * r.weight > 200 ? 'high' : 'medium',
+        tips: [r.feedback, `Focus specifically on the ${r.criterion.toLowerCase()} dimension in your next attempt.`],
+      })), overallScore, data);
+    }
+  }
+
+  function renderImprovements(improvements, overallScore, data) {
+    const body = document.getElementById('improvement-body');
+    const sub  = document.getElementById('improvement-sub');
+    const lv   = levelLabel(overallScore);
+    sub.textContent = `Current level: ${lv.label.replace(/^[^ ]+ /, '')} (${overallScore}%) — here's what to focus on next`;
+
+    body.innerHTML = improvements.map((item, i) => {
+      const course = COURSE_MAP[item.criterion];
+      const courseLink = course
+        ? `<a href="https://learning.sap.com/courses/${course.id}" target="_blank" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--primary);background:rgba(26,58,232,0.07);padding:3px 10px;border-radius:8px;text-decoration:none;margin-top:6px;">📚 ${course.name} →</a>`
+        : '';
+      return `
+      <div class="improvement-item">
+        <div class="improvement-rank ${i > 1 ? 'secondary' : ''}">${i + 1}</div>
+        <div>
+          <div class="improvement-criterion">
+            ${item.criterion}
+            <span class="improvement-score-gap">${item.current_score ?? '—'} / 100</span>
+          </div>
+          <div class="improvement-tips">
+            ${(item.tips || []).map(t => `<div class="improvement-tip">${t}</div>`).join('')}
+          </div>
+          ${courseLink}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── MAIN FLOW ─────────────────────────────────────────────────────────────
+  btnScore.addEventListener('click', async () => {
+    const rubric = getRubricFromDOM();
+    if (!rubric.length) { alert('No rubric loaded. Please contact your administrator.'); return; }
+
+    // Check attempts before scoring
+    const candidateId = document.getElementById('candidate-id').value.trim();
+
+    if (isPracticeMode) {
+      const practiceData = await checkPracticeAttempts(candidateId);
+      if (practiceData && practiceData.locked) {
+        alert(`You have used all ${practiceData.max_practice} practice runs. Toggle off Practice Mode to submit your official attempt.`);
+        btnScore.disabled = false;
+        return;
+      }
+    } else {
+      const attemptsData = await checkAttempts(candidateId);
+      if (attemptsData && attemptsData.locked) {
+        alert(`Maximum attempts reached for ${candidateId}. Please contact your administrator.`);
+        btnScore.disabled = false;
+        return;
+      }
+    }
+
+    btnScore.disabled = true;
+    results.classList.remove('visible');
+    document.getElementById('delivery-panel').style.display = 'none';
+    document.getElementById('transcript-section').style.display = 'none';
+    document.getElementById('score-card-video').style.display = 'none';
+    document.getElementById('th-video').style.display = 'none';
+    document.getElementById('improvement-panel').style.display = 'none';
+    document.getElementById('attempt-banner').style.display = 'none';
+    loading.classList.add('visible');
+
+    try {
+      // 1 — Extract
+      setStep('step-extract','active');
+      const [pdfText, pptxText] = await Promise.all([extractText(pdfFile), extractText(pptxFile)]);
+      setStep('step-extract','done');
+
+      // 2 — Transcribe (from VTT file)
+      let transcript = null, deliveryStats = null;
+      if (vttFile) {
+        setStep('step-transcribe','active');
+        document.getElementById('loading-title').textContent = 'Reading transcript…';
+        document.getElementById('loading-sub').textContent   = 'Parsing your Teams .vtt file.';
+        transcript = await transcribeVideo();
+        setStep('step-transcribe','done');
+        setStep('step-delivery','active');
+        await new Promise(r=>setTimeout(r,200));
+        deliveryStats = analyseDelivery(transcript);
+        setStep('step-delivery','done');
+      } else {
+        setStep('step-transcribe',null);
+        setStep('step-delivery',null);
+      }
+
+      // 3 — Score
+      document.getElementById('loading-title').textContent = 'Scoring against the rubric…';
+      document.getElementById('loading-sub').textContent   = 'The AI assessor is evaluating all criteria.';
+      setStep('step-score','active');
+      const data = await callScoringApi(pdfText, pptxText, transcript, deliveryStats, rubric);
+      setStep('step-score','done');
+
+      // 4 — Save
+      lastResultData = data; lastDeliveryStats = deliveryStats; lastTranscript = transcript;
+      const saveUrl = document.getElementById('api-save').value.trim();
+      if (saveUrl) {
+        setStep('step-save','active');
+        try {
+          await saveResult(data, deliveryStats, rubric);
+          setStep('step-save','done');
+        } catch(e) { setStep('step-save',null); }
+      } else {
+        setStep('step-save',null);
+      }
+
+      loading.classList.remove('visible');
+      renderResults(data, deliveryStats, transcript);
+
+      // Post-render: improvements + attempts + SIGNAL (runs in parallel, non-blocking)
+      const freshAttempts = await checkAttempts(candidateId);
+      renderAttemptBanner(freshAttempts, true);
+      generateImprovements(data);
+
+      // SIGNAL — fire and forget, doesn't block results
+      if (!isPracticeMode) {
+        runSignal(pdfText, pptxText, transcript ? transcript.text : null);
+      }
+
+    } catch(err) {
+      loading.classList.remove('visible');
+      alert('Scoring failed: ' + err.message);
+      btnScore.disabled = false;
+    }
+  });
+
+  // Try Again button scrolls back to top
+  document.getElementById('btn-try-again').addEventListener('click', () => {
+    results.classList.remove('visible');
+    ['pdf','pptx','video','vtt'].forEach(k=>clearFile(k));
+    selectedAudience = null;
+    document.querySelectorAll('.audience-chip').forEach(c=>c.classList.remove('selected'));
+    document.querySelectorAll('.audience-group-box').forEach(b=>b.classList.remove('active'));
+    document.getElementById('audience-summary').classList.remove('visible');
+    lastResultData = lastDeliveryStats = lastTranscript = null;
+    updateSubmitBtn();
+    window.scrollTo({ top:0, behavior:'smooth' });
+  });
+
+  // ── RESET ─────────────────────────────────────────────────────────────────
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    ['pdf','pptx','video','vtt'].forEach(k=>clearFile(k));
+    selectedAudience = null;
+    document.querySelectorAll('.audience-chip').forEach(c=>c.classList.remove('selected'));
+    document.querySelectorAll('.audience-group-box').forEach(b=>b.classList.remove('active'));
+    document.getElementById('audience-summary').classList.remove('visible');
+    results.classList.remove('visible');
+    document.getElementById('signal-card').style.display = 'none';
+    ['step-extract','step-transcribe','step-delivery','step-score','step-save'].forEach(id=>setStep(id,null));
+    document.getElementById('loading-title').textContent = 'Evaluating submission…';
+    document.getElementById('loading-sub').textContent   = 'This may take a moment for video transcription.';
+    lastResultData = lastDeliveryStats = lastTranscript = null;
+    btnScore.disabled = true;
+    window.scrollTo({ top:0, behavior:'smooth' });
+  });
+
+  // Init
+  loadSettings();
+
+  // ── Mobile nav hamburger ──────────────────────────────────────────────────
+  const hamburger    = document.getElementById('nav-hamburger');
+  const mobileMenu   = document.getElementById('nav-mobile-menu');
+  hamburger.addEventListener('click', () => {
+    const open = mobileMenu.classList.toggle('open');
+    hamburger.classList.toggle('open', open);
+  });
+  mobileMenu.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => {
+      mobileMenu.classList.remove('open');
+      hamburger.classList.remove('open');
+    });
+  });
+</script>
+</body>
+</html>
